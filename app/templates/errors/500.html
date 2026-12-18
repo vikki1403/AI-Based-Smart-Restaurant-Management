@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center align-items-center" style="min-height: 60vh;">
+    <div class="col-md-7 col-lg-5 text-center">
+        <div class="card glass-card p-5 border-danger-subtle">
+            <div class="mb-4">
+                <i class="bi bi-exclamation-triangle text-danger" style="font-size: 4rem;"></i>
+            </div>
+            <h1 class="display-3 fw-bold text-danger mb-2">500</h1>
+            <h3 class="text-light mb-3">Internal Service Error</h3>
+            <p class="text-light-50 mb-4">
+                The restaurant management engine encountered an unexpected condition while processing this request. Our technical staff has logged the incident.
+            </p>
+            <div class="d-flex justify-content-center gap-3">
+                <a href="{{ url_for('main.dashboard') }}" class="btn btn-luxury-primary px-4 py-2">
+                    <i class="bi bi-arrow-repeat me-2"></i>Reload Dashboard
+                </a>
+                <a href="{{ url_for('main.analytics') }}" class="btn btn-outline-light px-4 py-2">
+                    <i class="bi bi-graph-up me-2"></i>System Status
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

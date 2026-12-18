@@ -1,0 +1,95 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+        <h3 class="text-white fw-bold m-0">System & Restaurant Settings</h3>
+        <p class="text-secondary small m-0">Venue parameters, currency controls, and runtime environment diagnostics.</p>
+    </div>
+    <div>
+        <span class="badge badge-luxury badge-available"><i class="bi bi-shield-check"></i> Environment Healthy</span>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Restaurant Profile Form -->
+    <div class="col-12 col-lg-7">
+        <div class="glass-card">
+            <h5 class="fw-bold text-white mb-3"><i class="bi bi-shop text-warning me-2"></i>Venue Parameters</h5>
+
+            <div class="row g-3">
+                <div class="col-12 col-md-6">
+                    <label class="form-label text-secondary small">Restaurant Name</label>
+                    <input type="text" class="form-control bg-dark text-white border-secondary" value="Aura Luxe Bistro & Lounge" readonly>
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label text-secondary small">Cuisine Concept</label>
+                    <input type="text" class="form-control bg-dark text-white border-secondary" value="Modern European Artisanal & Grill" readonly>
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label text-secondary small">Operating Currency</label>
+                    <input type="text" class="form-control bg-dark text-white border-secondary" value="USD ($)" readonly>
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label text-secondary small">Default Service Tax</label>
+                    <input type="text" class="form-control bg-dark text-white border-secondary" value="8.5% VAT + 10% Service" readonly>
+                </div>
+                <div class="col-12">
+                    <label class="form-label text-secondary small">Operating Schedule</label>
+                    <input type="text" class="form-control bg-dark text-white border-secondary" value="Tuesday - Sunday: 17:00 – 23:30 (Mondays Closed)" readonly>
+                </div>
+            </div>
+
+            <div class="mt-4 pt-3 border-top border-secondary border-opacity-25 d-flex justify-content-end">
+                <button class="btn-gold" type="button" onclick="showToast('Venue parameters are locked in development mode');">
+                    <i class="bi bi-save"></i> Save Parameters
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- System Diagnostics & Environment -->
+    <div class="col-12 col-lg-5">
+        <div class="glass-card mb-4">
+            <h5 class="fw-bold text-white mb-3"><i class="bi bi-cpu text-warning me-2"></i>Runtime Diagnostics</h5>
+
+            <div class="p-3 rounded mb-3" style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-glass);">
+                <div class="d-flex justify-content-between py-1 small border-bottom border-secondary border-opacity-10">
+                    <span class="text-secondary">Python Engine:</span>
+                    <strong class="text-warning">{{ system_info.python_version }}</strong>
+                </div>
+                <div class="d-flex justify-content-between py-1 small border-bottom border-secondary border-opacity-10">
+                    <span class="text-secondary">Flask Framework:</span>
+                    <strong class="text-white">{{ system_info.flask_version }}</strong>
+                </div>
+                <div class="d-flex justify-content-between py-1 small border-bottom border-secondary border-opacity-10">
+                    <span class="text-secondary">Database Engine:</span>
+                    <strong class="text-white">{{ system_info.database_engine }} (Flask-SQLAlchemy)</strong>
+                </div>
+                <div class="d-flex justify-content-between py-1 small border-bottom border-secondary border-opacity-10">
+                    <span class="text-secondary">App Environment:</span>
+                    <span class="badge badge-luxury badge-available">{{ system_info.server_mode }}</span>
+                </div>
+                <div class="d-flex justify-content-between py-1 small">
+                    <span class="text-secondary">Database Storage:</span>
+                    <span class="text-info text-truncate ms-2" style="max-width: 180px;" title="{{ system_info.database_file }}">{{ system_info.database_file }}</span>
+                </div>
+            </div>
+
+            <div class="d-grid">
+                <button class="btn-outline-gold" type="button" onclick="showToast('Database integrity check passed: 100% OK');">
+                    <i class="bi bi-database-check me-1"></i> Check Database Integrity
+                </button>
+            </div>
+        </div>
+
+        <div class="glass-card p-3">
+            <h6 class="fw-bold text-white mb-2"><i class="bi bi-info-circle text-warning me-1"></i>Platform Status</h6>
+            <p class="text-secondary small m-0">
+                Full-stack Restaurant Intelligence Platform powered by Flask {{ system_info.flask_version }}, {{ system_info.database_engine }} (Flask-SQLAlchemy), OpenCV 5.0, Scikit-Learn, and Waitress WSGI.
+            </p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

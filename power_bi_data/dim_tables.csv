@@ -1,0 +1,13 @@
+TableID,TableNumber,Capacity,LocationZone,CurrentStatus,IsOccupied
+11,BAR-01,2,Rooftop Bar,Available,0
+12,BAR-02,2,Rooftop Bar,Reserved,0
+6,P-01,2,Patio Terrace,Occupied,1
+7,P-02,4,Patio Terrace,Available,0
+8,P-03,4,Patio Terrace,Reserved,0
+1,T-01,2,Main Dining,Available,0
+2,T-02,4,Main Dining,Available,0
+3,T-03,4,Main Dining,Occupied,1
+4,T-04,6,Main Dining,Reserved,0
+5,T-05,2,Main Dining,Available,0
+9,VIP-01,8,VIP Lounge,Available,0
+10,VIP-02,10,VIP Lounge,Available,0

@@ -1,0 +1,286 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+        <h3 class="text-white fw-bold m-0"><i class="bi bi-cart-plus text-warning me-2"></i>Create New Customer Order</h3>
+        <p class="text-secondary small m-0">Point-of-Sale terminal: Select dining table, add courses, and calculate totals in real time.</p>
+    </div>
+    <a href="{{ url_for('main.orders') }}" class="btn-outline-gold">
+        <i class="bi bi-arrow-left"></i> Back to Orders
+    </a>
+</div>
+
+<form action="{{ url_for('main.new_order') }}" method="POST" id="posOrderForm">
+    <div class="row g-4">
+        <!-- Left Column: Table & Customer Metadata -->
+        <div class="col-12 col-lg-4">
+            <div class="glass-card mb-4">
+                <h5 class="fw-bold text-white mb-3"><i class="bi bi-person-badge text-warning me-2"></i>Order Information</h5>
+
+                <div class="mb-3">
+                    <label class="form-label text-secondary small">Customer / Guest Name *</label>
+                    <input type="text" class="form-control bg-dark text-white border-secondary" name="customer_name" required placeholder="e.g. Marcus Vance" value="Guest">
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label text-secondary small">Order Type</label>
+                    <select class="form-select bg-dark text-white border-secondary" name="order_type" id="orderTypeSelect">
+                        <option value="Dine-In" selected>🍽️ Dine-In Service</option>
+                        <option value="Takeaway">🥡 Takeaway Express</option>
+                        <option value="VIP Lounge">👑 VIP Lounge Exclusive</option>
+                        <option value="Rooftop Bar">🍸 Rooftop Bar Service</option>
+                    </select>
+                </div>
+
+                <div class="mb-3" id="tableSelectGroup">
+                    <label class="form-label text-secondary small">Assign Dining Table</label>
+                    <select class="form-select bg-dark text-white border-secondary" name="table_id" id="tableSelect">
+                        <option value="">-- No Specific Table (Takeaway / Bar) --</option>
+                        {% for tbl in tables %}
+                        <option value="{{ tbl.id }}" {% if tbl.status == 'Occupied' %}style="color: #f59e0b;"{% endif %}>
+                            {{ tbl.table_number }} ({{ tbl.zone }} • {{ tbl.capacity }}p) [{{ tbl.status }}]
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <div class="form-text text-muted" style="font-size: 0.72rem;">
+                        Assigning a table will automatically mark it as <strong>Occupied</strong> upon ticket submission.
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label text-secondary small">Kitchen & Dietary Notes</label>
+                    <textarea class="form-control bg-dark text-white border-secondary" name="notes" rows="3" placeholder="Medium-rare on steaks, allergy warnings, sauce on the side..."></textarea>
+                </div>
+            </div>
+
+            <!-- Live Calculation Summary Card -->
+            <div class="glass-card p-4" style="border: 1px solid var(--gold-primary);">
+                <h5 class="fw-bold text-white mb-3"><i class="bi bi-calculator text-warning me-2"></i>Bill Summary</h5>
+
+                <div class="d-flex justify-content-between py-2 border-bottom border-secondary border-opacity-25 small">
+                    <span class="text-secondary">Items Subtotal:</span>
+                    <strong class="text-white" id="summarySubtotal">$0.00</strong>
+                </div>
+                <div class="d-flex justify-content-between py-2 border-bottom border-secondary border-opacity-25 small">
+                    <span class="text-secondary">Estimated Tax (8.5%):</span>
+                    <span class="text-muted" id="summaryTax">$0.00</span>
+                </div>
+                <div class="d-flex justify-content-between py-3 fs-5 fw-bold">
+                    <span class="text-white">Grand Total:</span>
+                    <span class="text-warning" id="summaryGrandTotal">$0.00</span>
+                </div>
+
+                <div class="d-grid mt-3">
+                    <button type="submit" class="btn-gold py-2 fs-6">
+                        <i class="bi bi-send-check"></i> Submit Order to Kitchen
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Menu Items Selection -->
+        <div class="col-12 col-lg-8">
+            <div class="glass-card">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h5 class="fw-bold text-white m-0"><i class="bi bi-card-checklist text-warning me-2"></i>Ordered Courses & Dishes</h5>
+                        <small class="text-secondary">Add dishes and set serving quantities</small>
+                    </div>
+                    <button type="button" class="btn-outline-gold btn-sm" id="addItemRowBtn">
+                        <i class="bi bi-plus-circle"></i> Add Item
+                    </button>
+                </div>
+
+                <!-- Items Table Container -->
+                <div class="table-responsive mb-4">
+                    <table class="table table-dark table-borderless align-middle" id="orderItemsTable">
+                        <thead>
+                            <tr class="border-bottom border-secondary border-opacity-25 text-secondary small">
+                                <th style="width: 45%;">Gourmet Dish Selection</th>
+                                <th style="width: 20%;">Unit Price</th>
+                                <th style="width: 20%;">Quantity</th>
+                                <th style="width: 15%; text-align: right;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="itemsTbody">
+                            <!-- Default Initial Row -->
+                            <tr class="item-row border-bottom border-secondary border-opacity-10">
+                                <td>
+                                    <select class="form-select form-select-sm bg-dark text-white border-secondary dish-select" name="item_id[]" required>
+                                        <option value="" disabled selected>-- Select Gourmet Dish --</option>
+                                        {% for dish in menu_items %}
+                                        <option value="{{ dish.id }}" data-price="{{ dish.price }}">
+                                            {{ dish.name }} (${{ "%.2f"|format(dish.price) }}) - {{ dish.category.name }}
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+                                </td>
+                                <td>
+                                    <span class="text-white fw-bold item-unit-price">$0.00</span>
+                                </td>
+                                <td>
+                                    <input type="number" class="form-control form-control-sm bg-dark text-white border-secondary item-qty" name="quantity[]" value="1" min="1" max="99" required>
+                                </td>
+                                <td class="text-end">
+                                    <button type="button" class="btn btn-outline-danger btn-sm remove-row-btn" title="Remove Item">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Quick Dish Chips & AI Pairings -->
+                <div class="pt-3 border-top border-secondary border-opacity-25">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="text-secondary small fw-bold text-uppercase m-0">
+                            <i class="bi bi-stars text-warning me-1"></i>AI Suggested Pairings & Popular Additions:
+                        </h6>
+                        <span class="badge bg-dark text-secondary" style="font-size: 0.68rem;">Dynamic Pairing Engine</span>
+                    </div>
+
+                    <div id="aiPairingsContainer" class="d-flex flex-wrap gap-2 mb-3">
+                        {% for dish in menu_items[:6] %}
+                        <button type="button" class="btn btn-sm btn-glass quick-add-chip" data-id="{{ dish.id }}" data-price="{{ dish.price }}">
+                            <span class="text-white">{{ dish.name }}</span>
+                            <span class="text-warning fw-bold ms-1">+ ${{ "%.2f"|format(dish.price) }}</span>
+                        </button>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const tbody = document.getElementById('itemsTbody');
+    const addRowBtn = document.getElementById('addItemRowBtn');
+    const subtotalDisplay = document.getElementById('summarySubtotal');
+    const taxDisplay = document.getElementById('summaryTax');
+    const grandTotalDisplay = document.getElementById('summaryGrandTotal');
+
+    function calculateTotals() {
+        let subtotal = 0;
+        const rows = document.querySelectorAll('.item-row');
+        rows.forEach(row => {
+            const select = row.querySelector('.dish-select');
+            const qtyInput = row.querySelector('.item-qty');
+            const priceDisplay = row.querySelector('.item-unit-price');
+
+            const selectedOption = select.options[select.selectedIndex];
+            const price = parseFloat(selectedOption?.dataset?.price || 0);
+            const qty = parseInt(qtyInput.value) || 0;
+
+            priceDisplay.textContent = `$${price.toFixed(2)}`;
+            subtotal += price * qty;
+        });
+
+        const tax = subtotal * 0.085;
+        const grandTotal = subtotal + tax;
+
+        subtotalDisplay.textContent = `$${subtotal.toFixed(2)}`;
+        taxDisplay.textContent = `$${tax.toFixed(2)}`;
+        grandTotalDisplay.textContent = `$${grandTotal.toFixed(2)}`;
+    }
+
+    function createNewRow(selectedDishId = null) {
+        const firstRow = document.querySelector('.item-row');
+        const newRow = firstRow.cloneNode(true);
+        
+        const select = newRow.querySelector('.dish-select');
+        const qty = newRow.querySelector('.item-qty');
+        const price = newRow.querySelector('.item-unit-price');
+        
+        qty.value = 1;
+        price.textContent = '$0.00';
+        
+        if (selectedDishId) {
+            select.value = selectedDishId;
+        } else {
+            select.selectedIndex = 0;
+        }
+
+        bindRowEvents(newRow);
+        tbody.appendChild(newRow);
+        calculateTotals();
+    }
+
+    function bindRowEvents(row) {
+        const select = row.querySelector('.dish-select');
+        const qty = row.querySelector('.item-qty');
+        const removeBtn = row.querySelector('.remove-row-btn');
+
+        select.addEventListener('change', () => {
+            calculateTotals();
+            updatePairings(select.value);
+        });
+        qty.addEventListener('input', calculateTotals);
+        removeBtn.addEventListener('click', () => {
+            if (document.querySelectorAll('.item-row').length > 1) {
+                row.remove();
+                calculateTotals();
+            } else {
+                showToast('An order must have at least one line item', false);
+            }
+        });
+    }
+
+    function updatePairings(dishId) {
+        if (!dishId) return;
+        const container = document.getElementById('aiPairingsContainer');
+        fetch(`/api/recommendations?item_id=${dishId}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.recommendations && data.recommendations.length > 0) {
+                    let html = '';
+                    data.recommendations.forEach(r => {
+                        html += `
+                            <button type="button" class="btn btn-sm btn-glass quick-add-chip" data-id="${r.item_id}" data-price="${r.price}">
+                                <span class="text-white">${r.name}</span>
+                                <span class="text-warning fw-bold ms-1">+ $${parseFloat(r.price).toFixed(2)}</span>
+                            </button>
+                        `;
+                    });
+                    container.innerHTML = html;
+                    bindChips();
+                }
+            })
+            .catch(() => {});
+    }
+
+    function bindChips() {
+        document.querySelectorAll('.quick-add-chip').forEach(chip => {
+            chip.onclick = () => {
+                const dishId = chip.dataset.id;
+                const lastRow = tbody.querySelector('.item-row:last-child');
+                const lastSelect = lastRow.querySelector('.dish-select');
+                if (!lastSelect.value) {
+                    lastSelect.value = dishId;
+                    calculateTotals();
+                    updatePairings(dishId);
+                } else {
+                    createNewRow(dishId);
+                    updatePairings(dishId);
+                }
+            };
+        });
+    }
+
+    // Bind existing rows
+    document.querySelectorAll('.item-row').forEach(bindRowEvents);
+
+    // Add row button
+    addRowBtn.addEventListener('click', () => createNewRow());
+
+    // Bind initial quick add chips
+    bindChips();
+
+    calculateTotals();
+});
+</script>
+{% endblock %}
+

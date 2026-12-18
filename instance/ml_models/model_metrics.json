@@ -1,0 +1,80 @@
+{
+    "trained_at": "2026-12-18 08:56:40 UTC",
+    "sample_size": 2190,
+    "train_samples": 1752,
+    "test_samples": 438,
+    "revenue_model": {
+        "algorithm": "RandomForestRegressor(n_estimators=100)",
+        "r2_score": 0.9849,
+        "mae": 146.6,
+        "rmse": 225.0
+    },
+    "orders_model": {
+        "algorithm": "GradientBoostingRegressor(n_estimators=100)",
+        "r2_score": 0.981,
+        "mae": 2.05,
+        "rmse": 3.1
+    },
+    "rush_model": {
+        "algorithm": "RandomForestRegressor(n_estimators=80)",
+        "r2_score": 0.9892
+    },
+    "feature_columns": [
+        "day_of_week",
+        "is_weekend",
+        "month",
+        "is_holiday",
+        "special_event",
+        "marketing_promotion",
+        "reservations_count",
+        "service_shift_Dinner",
+        "service_shift_Late Night",
+        "service_shift_Lunch",
+        "weather_condition_Clear",
+        "weather_condition_Cold",
+        "weather_condition_Pleasant",
+        "weather_condition_Rainy"
+    ],
+    "feature_importances": [
+        {
+            "feature": "Shift: Dinner",
+            "raw_col": "service_shift_Dinner",
+            "importance_pct": 74.58
+        },
+        {
+            "feature": "Shift: Lunch",
+            "raw_col": "service_shift_Lunch",
+            "importance_pct": 6.0
+        },
+        {
+            "feature": "Day Of Week",
+            "raw_col": "day_of_week",
+            "importance_pct": 5.43
+        },
+        {
+            "feature": "Shift: Late Night",
+            "raw_col": "service_shift_Late Night",
+            "importance_pct": 2.81
+        },
+        {
+            "feature": "Is Weekend",
+            "raw_col": "is_weekend",
+            "importance_pct": 2.75
+        },
+        {
+            "feature": "Special Event",
+            "raw_col": "special_event",
+            "importance_pct": 2.58
+        },
+        {
+            "feature": "Weather: Rainy",
+            "raw_col": "weather_condition_Rainy",
+            "importance_pct": 1.17
+        },
+        {
+            "feature": "Marketing Promotion",
+            "raw_col": "marketing_promotion",
+            "importance_pct": 1.07
+        }
+    ]
+}

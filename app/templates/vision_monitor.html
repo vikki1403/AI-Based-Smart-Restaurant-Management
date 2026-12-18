@@ -1,0 +1,497 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<!-- Critical Service & Cleaning Alerts Banner -->
+<div id="alertBannersContainer">
+    {% for alert in service_alerts %}
+    <div class="alert alert-danger d-flex align-items-center justify-content-between p-3 mb-3 border-0 shadow-lg" role="alert" style="background: rgba(220, 38, 38, 0.95); backdrop-filter: blur(8px);">
+        <div class="d-flex align-items-center gap-3">
+            <i class="bi bi-exclamation-octagon-fill fs-3 text-white"></i>
+            <div>
+                <strong class="text-white fs-6">WAITER RESPONSE DELAY ALERT:</strong>
+                <span class="text-light ms-1">
+                    Table <strong>{{ alert.table_number }}</strong> has been waiting for waiter service for 
+                    <span class="badge bg-white text-danger fw-bold ms-1">{{ alert.wait_minutes }} minutes</span> (> 5 min threshold)!
+                </span>
+            </div>
+        </div>
+        <div>
+            <form action="{{ url_for('vision.attend_service', table_id=alert.table_id if alert.table_id else 3) }}" method="POST" class="d-inline">
+                <button type="submit" class="btn btn-light btn-sm fw-bold">
+                    <i class="bi bi-person-check-fill text-danger me-1"></i> Mark Staff Arrived
+                </button>
+            </form>
+        </div>
+    </div>
+    {% endfor %}
+
+    {% for calert in cleaning_alerts %}
+    <div class="alert alert-warning d-flex align-items-center justify-content-between p-3 mb-3 border-0 shadow-lg" role="alert" style="background: rgba(217, 119, 6, 0.95); backdrop-filter: blur(8px);">
+        <div class="d-flex align-items-center gap-3">
+            <i class="bi bi-trash-fill fs-3 text-white"></i>
+            <div>
+                <strong class="text-white fs-6">TABLE CLEANING DELAY ALERT:</strong>
+                <span class="text-light ms-1">
+                    Table <strong>{{ calert.table_number }}</strong> has been vacated for 
+                    <span class="badge bg-white text-dark fw-bold ms-1">{{ calert.cleaning_minutes }} minutes</span> without sanitization confirmation!
+                </span>
+            </div>
+        </div>
+        <div>
+            <form action="{{ url_for('vision.mark_cleaned', table_id=calert.table_id if calert.table_id else 5) }}" method="POST" class="d-inline">
+                <button type="submit" class="btn btn-dark btn-sm fw-bold">
+                    <i class="bi bi-check2-circle text-warning me-1"></i> Confirm Table Cleaned
+                </button>
+            </form>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Page Header -->
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+        <h3 class="text-white fw-bold m-0"><i class="bi bi-camera-video-fill text-warning me-2"></i>Computer Vision Smart Table Monitoring</h3>
+        <p class="text-secondary small m-0">OpenCV real-time occupancy detection, 5-minute waiter response countdown, and table sanitation workflow.</p>
+    </div>
+    <div class="d-flex gap-2 align-items-center">
+        <button class="btn-glass btn-sm" data-bs-toggle="modal" data-bs-target="#sourceConfigModal">
+            <i class="bi bi-camera me-1 text-warning"></i> Feed: <strong>{{ current_source|upper }}</strong>
+        </button>
+        <button class="btn-outline-gold btn-sm" data-bs-toggle="modal" data-bs-target="#roiConfigModal">
+            <i class="bi bi-bounding-box"></i> Configure ROI
+        </button>
+    </div>
+</div>
+
+<!-- Live Vision KPI Stat Counters -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl">
+        <div class="glass-card p-3 d-flex align-items-center justify-content-between">
+            <div>
+                <span class="text-secondary small fw-semibold">Floor Tables</span>
+                <div class="fs-4 fw-bold text-white">{{ total_tables }}</div>
+            </div>
+            <div class="stat-icon-wrapper"><i class="bi bi-grid-fill"></i></div>
+        </div>
+    </div>
+    <div class="col-6 col-xl">
+        <div class="glass-card p-3 d-flex align-items-center justify-content-between">
+            <div>
+                <span class="text-secondary small fw-semibold">Available</span>
+                <div class="fs-4 fw-bold text-success">{{ available_tables }}</div>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-emerald"><i class="bi bi-check-circle-fill"></i></div>
+        </div>
+    </div>
+    <div class="col-6 col-xl">
+        <div class="glass-card p-3 d-flex align-items-center justify-content-between">
+            <div>
+                <span class="text-secondary small fw-semibold">Occupied (Seated)</span>
+                <div class="fs-4 fw-bold text-danger">{{ occupied_tables }}</div>
+            </div>
+            <div class="stat-icon-wrapper" style="background: rgba(239, 68, 68, 0.15); color: #ef4444; border-color: rgba(239, 68, 68, 0.3);">
+                <i class="bi bi-person-fill"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl">
+        <div class="glass-card p-3 d-flex align-items-center justify-content-between">
+            <div>
+                <span class="text-secondary small fw-semibold">Needs Cleaning</span>
+                <div class="fs-4 fw-bold text-warning">{{ cleaning_tables }}</div>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-blue"><i class="bi bi-brush-fill"></i></div>
+        </div>
+    </div>
+    <div class="col-6 col-xl">
+        <div class="glass-card p-3 d-flex align-items-center justify-content-between">
+            <div>
+                <span class="text-secondary small fw-semibold">Service Calls</span>
+                <div class="fs-4 fw-bold text-info">{{ active_service_requests }}</div>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-purple"><i class="bi bi-bell-fill"></i></div>
+        </div>
+    </div>
+</div>
+
+<!-- Main Row: Live OpenCV Video Stream & Staff Activity Console -->
+<div class="row g-4 mb-4">
+    <!-- Left Column: OpenCV Live Video Stream Container -->
+    <div class="col-12 col-xl-7">
+        <div class="glass-card h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h5 class="fw-bold text-white m-0"><i class="bi bi-broadcast text-danger me-2"></i>Live OpenCV Video Stream & ROI Detection</h5>
+                    <small class="text-secondary">Green = Available Table • Red = Occupied Table • Dynamic Bounding Box Overlay</small>
+                </div>
+                <span class="badge bg-danger text-white d-flex align-items-center gap-1">
+                    <span class="status-dot bg-white" style="width: 6px; height: 6px;"></span> LIVE STREAM
+                </span>
+            </div>
+
+            <!-- MJPEG Live Stream Element -->
+            <div class="position-relative rounded-3 overflow-hidden border border-secondary border-opacity-25" style="background: #000; min-height: 380px;">
+                <img src="{{ url_for('vision.video_feed') }}" alt="OpenCV Live Table Stream" class="w-100 h-100" style="object-fit: cover; display: block;" onerror="this.onerror=null; this.src='https://placehold.co/960x540/10141f/f59e0b?text=OpenCV+Stream+Offline';">
+                
+                <div class="position-absolute bottom-0 start-0 end-0 p-2 d-flex justify-content-between align-items-center" style="background: rgba(10, 12, 16, 0.85); backdrop-filter: blur(4px);">
+                    <small class="text-secondary font-monospace" style="font-size: 0.72rem;">
+                        <i class="bi bi-shield-check text-success me-1"></i> OpenCV Motion & Background Subtraction MOG2 Active
+                    </small>
+                    <div class="d-flex gap-2">
+                        <span class="badge bg-success text-dark fw-bold">GREEN: Available</span>
+                        <span class="badge bg-danger text-white fw-bold">RED: Occupied</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-3 text-secondary small">
+                <i class="bi bi-info-circle text-warning me-1"></i> <strong>Note:</strong> Computer Vision detects geometric table occupancy and activity without customer identification, preserving privacy.
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Staff Duty Tracking & Activity Ledger -->
+    <div class="col-12 col-xl-5">
+        <div class="glass-card h-100 d-flex flex-column justify-content-between">
+            <div>
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h5 class="fw-bold text-white m-0"><i class="bi bi-people-fill text-warning me-2"></i>Staff Duty Tracking</h5>
+                        <small class="text-secondary">Manual check-in and table service logging</small>
+                    </div>
+                </div>
+
+                <!-- Staff Check-In / Check-Out Form -->
+                <div class="p-3 rounded mb-3" style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-glass);">
+                    <form action="{{ url_for('vision.staff_checkin') }}" method="POST" class="row g-2 align-items-center">
+                        <div class="col-7">
+                            <select class="form-select form-select-sm bg-dark text-white border-secondary" name="staff_id" required>
+                                <option value="" disabled selected>-- Select Staff Member --</option>
+                                {% for s in staff_members %}
+                                <option value="{{ s.id }}">
+                                    {{ s.name }} ({{ s.role }}) - [{{ 'On Duty' if s.is_checked_in else 'Off Duty' }}]
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-5 d-flex gap-1">
+                            <button type="submit" class="btn btn-gold btn-sm flex-fill" style="font-size: 0.75rem;">
+                                <i class="bi bi-box-arrow-in-right"></i> Check-In
+                            </button>
+                            <button type="submit" formaction="{{ url_for('vision.staff_checkout') }}" class="btn btn-outline-secondary btn-sm" style="font-size: 0.75rem;" title="Check-Out">
+                                <i class="bi bi-box-arrow-left"></i>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Recent Activity Feed -->
+                <h6 class="text-secondary small fw-bold text-uppercase mb-2"><i class="bi bi-clock-history text-warning me-1"></i>Staff Activity Ledger:</h6>
+                <div class="overflow-auto pe-1" style="max-height: 250px;">
+                    <ul class="list-unstyled mb-0">
+                        {% for act in recent_activities %}
+                        <li class="p-2 mb-2 rounded small" style="background: rgba(20, 25, 36, 0.7); border-left: 3px solid var(--gold-primary);">
+                            <div class="d-flex justify-content-between text-white fw-semibold">
+                                <span>{{ act.action_type }}</span>
+                                <span class="text-muted" style="font-size: 0.7rem;">{{ act.timestamp.strftime('%H:%M:%S') }}</span>
+                            </div>
+                            <div class="text-secondary mt-1" style="font-size: 0.78rem;">{{ act.details }}</div>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+
+            <div class="pt-3 border-top border-secondary border-opacity-25 text-end">
+                <small class="text-muted" style="font-size: 0.72rem;">Manual staff logging strictly compliant with privacy regulations.</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Floor Tables Monitoring & Action Controls -->
+<div class="glass-card mb-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
+        <div>
+            <h5 class="fw-bold text-white m-0"><i class="bi bi-stopwatch text-warning me-2"></i>Live Dining Table Occupancy & Service Control</h5>
+            <small class="text-secondary">Real-time timers for guest seating, 5-minute waiter call countdowns, and table sanitation</small>
+        </div>
+        <div class="d-flex gap-2">
+            <span class="badge badge-luxury badge-available"><i class="bi bi-circle-fill" style="font-size: 6px;"></i> Green: Available</span>
+            <span class="badge badge-luxury badge-occupied"><i class="bi bi-circle-fill" style="font-size: 6px;"></i> Red: Occupied</span>
+            <span class="badge badge-luxury badge-reserved"><i class="bi bi-circle-fill" style="font-size: 6px;"></i> Orange: Needs Cleaning</span>
+        </div>
+    </div>
+
+    <!-- Tables Grid with Live Timers -->
+    <div class="row g-3" id="liveTablesGrid">
+        {% for table in tables %}
+        <div class="col-12 col-md-6 col-xl-3">
+            <div class="glass-card table-card status-{{ table.status }} h-100 d-flex flex-column justify-content-between p-3" 
+                 id="tableCard-{{ table.id }}"
+                 style="border-top: 3px solid {% if table.status == 'Occupied' %}#ef4444{% elif table.status == 'Available' %}#10b981{% elif table.status == 'Needs Cleaning' %}#f59e0b{% else %}#3b82f6{% endif %};">
+                <div>
+                    <!-- Table Header -->
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div>
+                            <span class="fs-5 fw-bold text-white">{{ table.table_number }}</span>
+                            <div class="small text-secondary">{{ table.zone }} • {{ table.capacity }} Seats</div>
+                        </div>
+                        <div>
+                            {% if table.status == 'Occupied' %}
+                                <span class="badge bg-danger text-white">RED: OCCUPIED</span>
+                            {% elif table.status == 'Available' %}
+                                <span class="badge bg-success text-dark fw-bold">GREEN: AVAILABLE</span>
+                            {% elif table.status == 'Needs Cleaning' %}
+                                <span class="badge bg-warning text-dark fw-bold">NEEDS CLEANING</span>
+                            {% else %}
+                                <span class="badge bg-primary text-white">{{ table.status }}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Timers & Alert Status -->
+                    <div class="p-2 rounded mb-2" style="background: rgba(0, 0, 0, 0.35); border: 1px solid var(--border-glass);">
+                        {% if table.status == 'Occupied' %}
+                            <div class="small text-secondary d-flex justify-content-between">
+                                <span><i class="bi bi-clock me-1 text-warning"></i>Seated Duration:</span>
+                                <strong class="text-white table-seated-timer" data-seated-at="{{ table.seated_at.isoformat() if table.seated_at else '' }}">
+                                    Calculating...
+                                </strong>
+                            </div>
+                        {% elif table.status == 'Needs Cleaning' %}
+                            <div class="small text-secondary d-flex justify-content-between">
+                                <span><i class="bi bi-brush me-1 text-warning"></i>Vacated Duration:</span>
+                                <strong class="text-warning table-vacated-timer" data-vacated-at="{{ table.vacated_at.isoformat() if table.vacated_at else '' }}">
+                                    Calculating...
+                                </strong>
+                            </div>
+                        {% else %}
+                            <div class="small text-muted d-flex justify-content-between">
+                                <span>Status:</span>
+                                <span class="text-success">Ready for Guests</span>
+                            </div>
+                        {% endif %}
+
+                        <!-- Service Request Indicator -->
+                        {% if table.service_status == 'Requested' %}
+                        <div class="mt-2 pt-2 border-top border-secondary border-opacity-25">
+                            <div class="small d-flex justify-content-between align-items-center text-danger">
+                                <span class="fw-bold"><i class="bi bi-bell-fill me-1"></i>Service Call:</span>
+                                <span class="badge bg-danger service-countdown-timer" data-requested-at="{{ table.service_requested_at.isoformat() if table.service_requested_at else '' }}">
+                                    5:00 Remaining
+                                </span>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Interactive Operational Buttons -->
+                <div class="pt-2 border-top border-secondary border-opacity-25 d-flex flex-column gap-2">
+                    {% if table.status == 'Occupied' %}
+                        <!-- 1. Waiter Service Request Buttons -->
+                        {% if table.service_status == 'Requested' %}
+                        <form action="{{ url_for('vision.attend_service', table_id=table.id) }}" method="POST">
+                            <button type="submit" class="btn btn-success btn-sm w-100 fw-bold">
+                                <i class="bi bi-check-circle-fill"></i> Staff Arrived / Attended
+                            </button>
+                        </form>
+                        {% else %}
+                        <form action="{{ url_for('vision.request_service', table_id=table.id) }}" method="POST">
+                            <button type="submit" class="btn btn-outline-warning btn-sm w-100">
+                                <i class="bi bi-bell"></i> Request Waiter Service (5m)
+                            </button>
+                        </form>
+                        {% endif %}
+
+                        <!-- 2. Customer Leaves -> Transition to Needs Cleaning -->
+                        <form action="{{ url_for('vision.customer_left', table_id=table.id) }}" method="POST">
+                            <button type="submit" class="btn btn-outline-secondary btn-sm w-100" style="font-size: 0.78rem;">
+                                <i class="bi bi-door-open"></i> Customer Left (Needs Cleaning)
+                            </button>
+                        </form>
+
+                    {% elif table.status == 'Needs Cleaning' %}
+                        <!-- 3. Mark as Cleaned Button -->
+                        <form action="{{ url_for('vision.mark_cleaned', table_id=table.id) }}" method="POST">
+                            <button type="submit" class="btn btn-gold btn-sm w-100 fw-bold">
+                                <i class="bi bi-check-all"></i> Mark as Cleaned (Sanitized)
+                            </button>
+                        </form>
+
+                    {% elif table.status == 'Available' %}
+                        <!-- 4. Seat Customer (Available -> Occupied) -->
+                        <form action="{{ url_for('vision.seat_customers', table_id=table.id) }}" method="POST">
+                            <button type="submit" class="btn btn-outline-success btn-sm w-100" style="font-size: 0.78rem;">
+                                <i class="bi bi-person-plus-fill"></i> Seat Guests (Mark Occupied)
+                            </button>
+                        </form>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Modal: Video Source Configuration -->
+<div class="modal fade" id="sourceConfigModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content glass-card border border-warning" style="background: rgba(18, 22, 32, 0.98);">
+            <div class="modal-header border-secondary border-opacity-25">
+                <h5 class="modal-title text-white fw-bold"><i class="bi bi-camera text-warning me-2"></i>Configure Video Stream Source</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="{{ url_for('vision.configure_source') }}" method="POST" enctype="multipart/form-data">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label text-secondary small">Input Source Mode</label>
+                        <select class="form-select bg-dark text-white border-secondary" name="source_type" id="sourceTypeSelect">
+                            <option value="simulation" {% if current_source == 'simulation' %}selected{% endif %}>🖥️ Simulated Restaurant CCTV Stream (Built-In)</option>
+                            <option value="webcam" {% if current_source == 'webcam' %}selected{% endif %}>📷 Physical Webcam (Default Camera 0)</option>
+                            <option value="video" {% if current_source == 'video' %}selected{% endif %}>📁 Upload Recorded Restaurant Video (MP4)</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3" id="videoUploadDiv" style="display: none;">
+                        <label class="form-label text-secondary small">Upload MP4 Video File</label>
+                        <input type="file" class="form-control bg-dark text-white border-secondary" name="video_file" accept="video/mp4,video/avi">
+                    </div>
+
+                    <div class="p-2 rounded bg-dark border border-secondary text-secondary small">
+                        <i class="bi bi-info-circle text-warning me-1"></i>
+                        The architecture is built for webcams, pre-recorded restaurant CCTV clips, and extensible to RTSP IP camera streams.
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary border-opacity-25">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn-gold btn-sm"><i class="bi bi-check-lg"></i> Apply Source</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: ROI Region of Interest Configuration -->
+<div class="modal fade" id="roiConfigModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content glass-card border border-warning" style="background: rgba(18, 22, 32, 0.98);">
+            <div class="modal-header border-secondary border-opacity-25">
+                <h5 class="modal-title text-white fw-bold"><i class="bi bi-bounding-box text-warning me-2"></i>Configure Table ROI Region</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="{{ url_for('vision.configure_roi') }}" method="POST">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label text-secondary small">Select Dining Table</label>
+                        <select class="form-select bg-dark text-white border-secondary" name="table_id" required>
+                            {% for tbl in tables %}
+                            <option value="{{ tbl.id }}">{{ tbl.table_number }} ({{ tbl.zone }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label text-secondary small">X Origin (0.0 - 1.0)</label>
+                            <input type="number" step="0.01" min="0" max="1" class="form-control bg-dark text-white border-secondary" name="roi_x" value="0.10" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label text-secondary small">Y Origin (0.0 - 1.0)</label>
+                            <input type="number" step="0.01" min="0" max="1" class="form-control bg-dark text-white border-secondary" name="roi_y" value="0.15" required>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label text-secondary small">Width (0.0 - 1.0)</label>
+                            <input type="number" step="0.01" min="0.05" max="1" class="form-control bg-dark text-white border-secondary" name="roi_w" value="0.35" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label text-secondary small">Height (0.0 - 1.0)</label>
+                            <input type="number" step="0.01" min="0.05" max="1" class="form-control bg-dark text-white border-secondary" name="roi_h" value="0.35" required>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary border-opacity-25">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn-gold btn-sm"><i class="bi bi-save"></i> Save ROI Coordinates</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Live Client-Side Timers Script -->
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const sourceSelect = document.getElementById('sourceTypeSelect');
+    const uploadDiv = document.getElementById('videoUploadDiv');
+
+    if (sourceSelect && uploadDiv) {
+        sourceSelect.addEventListener('change', () => {
+            uploadDiv.style.display = (sourceSelect.value === 'video') ? 'block' : 'none';
+        });
+    }
+
+    function formatTime(totalSeconds) {
+        const m = Math.floor(totalSeconds / 60);
+        const s = totalSeconds % 60;
+        return `${m}m ${s < 10 ? '0' : ''}${s}s`;
+    }
+
+    // Update Live Seated and Vacated Timers
+    function updateTimers() {
+        const now = new Date();
+
+        // Seated timers
+        document.querySelectorAll('.table-seated-timer').forEach(el => {
+            const seatedStr = el.dataset.seatedAt;
+            if (!seatedStr) {
+                el.textContent = 'Active Just Now';
+                return;
+            }
+            const seatedTime = new Date(seatedStr);
+            const diffSec = Math.max(0, Math.floor((now - seatedTime) / 1000));
+            el.textContent = formatTime(diffSec);
+        });
+
+        // Vacated timers
+        document.querySelectorAll('.table-vacated-timer').forEach(el => {
+            const vacatedStr = el.dataset.vacatedAt;
+            if (!vacatedStr) {
+                el.textContent = 'Just Vacated';
+                return;
+            }
+            const vacatedTime = new Date(vacatedStr);
+            const diffSec = Math.max(0, Math.floor((now - vacatedTime) / 1000));
+            el.textContent = formatTime(diffSec);
+        });
+
+        // Service Countdown timers (5 minutes = 300 seconds)
+        document.querySelectorAll('.service-countdown-timer').forEach(el => {
+            const reqStr = el.dataset.requestedAt;
+            if (!reqStr) return;
+            const reqTime = new Date(reqStr);
+            const elapsed = Math.floor((now - reqTime) / 1000);
+            const remaining = 300 - elapsed;
+
+            if (remaining > 0) {
+                el.textContent = `${formatTime(remaining)} left`;
+                el.className = 'badge bg-warning text-dark service-countdown-timer';
+            } else {
+                const overdue = Math.abs(remaining);
+                el.textContent = `OVERDUE: ${formatTime(overdue)}`;
+                el.className = 'badge bg-danger text-white service-countdown-timer fw-bold';
+            }
+        });
+    }
+
+    updateTimers();
+    setInterval(updateTimers, 1000);
+});
+</script>
+{% endblock %}
+

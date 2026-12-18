@@ -1,0 +1,753 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<!-- Top Header & Filter Bar -->
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+    <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+            <h3 class="text-white fw-bold m-0">Advanced Restaurant Analytics & Insights</h3>
+            <span class="badge bg-warning-subtle text-warning border border-warning px-2 py-1" style="font-size: 0.72rem;">
+                <i class="bi bi-cpu me-1"></i> Scikit-Learn R² {{ "%.3f"|format(model_metrics.revenue_model.r2_score) }}
+            </span>
+        </div>
+        <p class="text-secondary small m-0">
+            Audited operational KPIs, Computer Vision activity logs, and machine learning demand forecasting.
+        </p>
+    </div>
+
+    <!-- Date Range & Action Buttons -->
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <form method="GET" action="{{ url_for('main.analytics') }}" class="d-flex align-items-center gap-2">
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-dark border-secondary text-secondary"><i class="bi bi-calendar3"></i></span>
+                <input type="date" name="start_date" class="form-control form-control-sm bg-dark border-secondary text-white" value="{{ start_date }}" required>
+                <span class="input-group-text bg-dark border-secondary text-secondary">to</span>
+                <input type="date" name="end_date" class="form-control form-control-sm bg-dark border-secondary text-white" value="{{ end_date }}" required>
+                <button type="submit" class="btn btn-sm btn-outline-warning">
+                    <i class="bi bi-funnel-fill me-1"></i> Filter
+                </button>
+            </div>
+        </form>
+
+        <a href="{{ url_for('main.export_analytics_csv', start_date=start_date, end_date=end_date) }}" class="btn btn-sm btn-warning text-dark fw-bold">
+            <i class="bi bi-file-earmark-arrow-down-fill me-1"></i> Export CSV
+        </a>
+
+        <a href="{{ url_for('main.export_powerbi_route') }}" class="btn btn-sm btn-outline-warning fw-bold">
+            <i class="bi bi-bar-chart-steps me-1"></i> Power BI Datasets
+        </a>
+
+        <button onclick="window.print()" class="btn btn-sm btn-outline-light">
+            <i class="bi bi-printer-fill me-1"></i> Print / PDF
+        </button>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- SECTION 1: RESTAURANT PERFORMANCE KPIS (VERIFIED DATABASE RECORDS)       -->
+<!-- ========================================================================= -->
+<div class="d-flex align-items-center justify-content-between mb-2">
+    <div class="d-flex align-items-center gap-2">
+        <h5 class="text-white fw-bold m-0"><i class="bi bi-speedometer2 text-warning me-2"></i>Executive Operational KPIs</h5>
+        <span class="badge bg-success-subtle text-success border border-success" style="font-size: 0.68rem;">
+            <i class="bi bi-shield-check me-1"></i> ACTUAL DATABASE RECORD
+        </span>
+    </div>
+    <small class="text-secondary">Reporting Window: {{ start_date }} to {{ end_date }}</small>
+</div>
+
+<div class="row g-3 mb-4">
+    <!-- Total Revenue -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="glass-card stat-card">
+            <div>
+                <div class="stat-label">Total Realized Revenue</div>
+                <div class="stat-value text-warning">${{ "%.2f"|format(kpis.total_sales) }}</div>
+                <div class="stat-footnote text-secondary">{{ kpis.order_count }} orders • Avg ticket: ${{ "%.2f"|format(kpis.avg_ticket) }}</div>
+            </div>
+            <div class="stat-icon-wrapper"><i class="bi bi-wallet2"></i></div>
+        </div>
+    </div>
+
+    <!-- Total Customer Footfall -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="glass-card stat-card">
+            <div>
+                <div class="stat-label">Total Customer Footfall</div>
+                <div class="stat-value text-emerald">{{ kpis.total_footfall }} <span style="font-size: 1rem;" class="text-secondary fw-normal">guests</span></div>
+                <div class="stat-footnote text-secondary">
+                    Queue: {{ kpis.footfall_breakdown.queue_guests }} • Res: {{ kpis.footfall_breakdown.reservation_guests }} • Dine-In: {{ kpis.footfall_breakdown.order_guests }}
+                </div>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-emerald"><i class="bi bi-people-fill"></i></div>
+        </div>
+    </div>
+
+    <!-- Total Reservations -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="glass-card stat-card">
+            <div>
+                <div class="stat-label">Total Reservations</div>
+                <div class="stat-value text-white">{{ kpis.total_reservations }}</div>
+                <div class="stat-footnote text-secondary">{{ kpis.res_confirmed }} Confirmed • {{ kpis.res_seated }} Seated</div>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-blue"><i class="bi bi-calendar-check-fill"></i></div>
+        </div>
+    </div>
+
+    <!-- Table Utilization -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="glass-card stat-card">
+            <div>
+                <div class="stat-label">Table Utilization Rate</div>
+                <div class="stat-value text-warning">{{ kpis.table_utilization_pct }}%</div>
+                <div class="stat-footnote text-secondary">{{ kpis.occupied_tables }}/{{ kpis.total_tables }} occupied • {{ kpis.available_tables }} available</div>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-purple"><i class="bi bi-pie-chart-fill"></i></div>
+        </div>
+    </div>
+
+    <!-- Average Table Occupancy Duration -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="glass-card stat-card">
+            <div>
+                <div class="stat-label">Avg Occupancy Duration</div>
+                <div class="stat-value text-white">{{ kpis.avg_occupancy_min }} <span style="font-size: 0.9rem;" class="text-secondary">min</span></div>
+                <div class="stat-footnote text-secondary">From CV seated timers</div>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-blue"><i class="bi bi-stopwatch-fill"></i></div>
+        </div>
+    </div>
+
+    <!-- Table Turnover Rate -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="glass-card stat-card">
+            <div>
+                <div class="stat-label">Table Turnover Rate</div>
+                <div class="stat-value text-white">{{ kpis.table_turnover_rate }}x <span style="font-size: 0.85rem;" class="text-secondary">turns/day</span></div>
+                <div class="stat-footnote text-secondary">Floor seatings per table</div>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-emerald"><i class="bi bi-arrow-repeat"></i></div>
+        </div>
+    </div>
+
+    <!-- Customer Waiting Time -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="glass-card stat-card">
+            <div>
+                <div class="stat-label">Avg Customer Wait Time</div>
+                <div class="stat-value text-white">{{ kpis.avg_wait_min }} <span style="font-size: 0.9rem;" class="text-secondary">min</span></div>
+                <div class="stat-footnote text-secondary">Queue arrival to seated</div>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-purple"><i class="bi bi-hourglass-split"></i></div>
+        </div>
+    </div>
+
+    <!-- Waiter Response & Cleaning Latency -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="glass-card stat-card">
+            <div>
+                <div class="stat-label">Service & Sanitation Pacing</div>
+                <div class="stat-value text-white" style="font-size: 1.25rem;">
+                    <span class="text-warning">{{ kpis.avg_waiter_response_min }}m</span> resp • <span class="text-emerald">{{ kpis.avg_cleaning_time_min }}m</span> clean
+                </div>
+                <div class="stat-footnote text-secondary">
+                    Alerts: {{ kpis.total_service_alerts }} service • {{ kpis.total_cleaning_alerts }} cleaning
+                </div>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-red"><i class="bi bi-bell-fill"></i></div>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- SECTION 2: INTERACTIVE CHARTS & PEAK HOURS ANALYSIS                      -->
+<!-- ========================================================================= -->
+<div class="row g-4 mb-4">
+    <!-- Peak Hours Distribution Bar Chart -->
+    <div class="col-12 col-lg-7">
+        <div class="glass-card h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h5 class="fw-bold text-white m-0"><i class="bi bi-bar-chart-fill text-warning me-2"></i>24-Hour Peak Hourly Footfall</h5>
+                    <small class="text-secondary">Guest visits and orders distribution by hour of day</small>
+                </div>
+                <span class="badge bg-warning text-dark fw-bold">
+                    Peak: {{ peak.busiest_hour_str.split(' ')[0] }}
+                </span>
+            </div>
+
+            <div style="position: relative; height: 260px; width: 100%;">
+                <canvas id="peakHoursChart"></canvas>
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center mt-3 pt-3 border-top border-secondary border-opacity-25 small text-secondary">
+                <div><i class="bi bi-fire text-danger me-1"></i> <strong>Busiest Window:</strong> {{ peak.busiest_hour_str }}</div>
+                <div><i class="bi bi-moon-stars text-info me-1"></i> <strong>Lull Window:</strong> {{ peak.least_busy_hour_str }}</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Daily Footfall Trend Line Chart -->
+    <div class="col-12 col-lg-5">
+        <div class="glass-card h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h5 class="fw-bold text-white m-0"><i class="bi bi-graph-up text-warning me-2"></i>Day of Week Footfall</h5>
+                    <small class="text-secondary">Traffic trends across weekly operating days</small>
+                </div>
+                <span class="badge bg-emerald-subtle text-emerald border border-emerald" style="font-size: 0.7rem;">
+                    Top Day: {{ peak.busiest_day_str.split(' ')[0] }}
+                </span>
+            </div>
+
+            <div style="position: relative; height: 260px; width: 100%;">
+                <canvas id="dailyTrafficChart"></canvas>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top border-secondary border-opacity-25 small text-secondary">
+                <span><i class="bi bi-trophy text-warning me-1"></i> Peak Day: <strong>{{ peak.busiest_day_str }}</strong></span>
+                <span class="badge bg-dark text-secondary">Weekly Cycles</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <!-- Table Status Doughnut Chart -->
+    <div class="col-12 col-md-5">
+        <div class="glass-card h-100">
+            <h5 class="fw-bold text-white mb-1"><i class="bi bi-pie-chart-fill text-warning me-2"></i>Floor Status Distribution</h5>
+            <small class="text-secondary d-block mb-3">Current dining tables by operational status</small>
+
+            <div style="position: relative; height: 220px; width: 100%;">
+                <canvas id="tableStatusChart"></canvas>
+            </div>
+
+            <div class="row g-2 text-center mt-3 pt-2 border-top border-secondary border-opacity-25 small">
+                <div class="col-3">
+                    <span class="text-emerald fw-bold d-block">{{ kpis.available_tables }}</span>
+                    <span class="text-secondary" style="font-size: 0.72rem;">Available</span>
+                </div>
+                <div class="col-3">
+                    <span class="text-danger fw-bold d-block">{{ kpis.occupied_tables }}</span>
+                    <span class="text-secondary" style="font-size: 0.72rem;">Occupied</span>
+                </div>
+                <div class="col-3">
+                    <span class="text-primary fw-bold d-block">{{ kpis.reserved_tables }}</span>
+                    <span class="text-secondary" style="font-size: 0.72rem;">Reserved</span>
+                </div>
+                <div class="col-3">
+                    <span class="text-warning fw-bold d-block">{{ kpis.cleaning_tables }}</span>
+                    <span class="text-secondary" style="font-size: 0.72rem;">Cleaning</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Zone Utilization Horizontal Bar Chart -->
+    <div class="col-12 col-md-7">
+        <div class="glass-card h-100">
+            <h5 class="fw-bold text-white mb-1"><i class="bi bi-diagram-3-fill text-warning me-2"></i>Zone Utilization & Revenue</h5>
+            <small class="text-secondary d-block mb-3">Occupancy and sales density by dining zone</small>
+
+            <div style="position: relative; height: 220px; width: 100%;">
+                <canvas id="zoneUtilizationChart"></canvas>
+            </div>
+
+            <div class="d-flex flex-wrap gap-3 mt-3 pt-2 border-top border-secondary border-opacity-25 small text-secondary">
+                {% for z in table_perf.zone_breakdown %}
+                <div>
+                    <strong class="text-white">{{ z.zone }}:</strong> {{ z.avg_utilization }}% util • ${{ "%.0f"|format(z.total_revenue) }} sales
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- SECTION 3: TABLE PERFORMANCE ANALYTICS                                   -->
+<!-- ========================================================================= -->
+<div class="glass-card mb-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+        <div>
+            <h5 class="fw-bold text-white m-0"><i class="bi bi-grid-3x3-gap-fill text-warning me-2"></i>Dining Table Performance Ledger</h5>
+            <small class="text-secondary">Individual table turn counts, revenue generation, and sanitation latencies</small>
+        </div>
+        <div class="d-flex gap-2">
+            {% for top_t in table_perf.top_tables %}
+            <span class="badge bg-warning-subtle text-warning border border-warning" style="font-size: 0.72rem;">
+                <i class="bi bi-trophy-fill me-1"></i> #{{ loop.index }} {{ top_t.table_number }} ({{ top_t.utilization_pct }}%)
+            </span>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="custom-table">
+            <thead>
+                <tr>
+                    <th>Table</th>
+                    <th>Zone</th>
+                    <th>Seats</th>
+                    <th>Status</th>
+                    <th>Completed Orders</th>
+                    <th>Gross Revenue</th>
+                    <th>Occupancy / Timer</th>
+                    <th>Utilization</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for t in table_perf.table_stats %}
+                <tr>
+                    <td class="text-white fw-bold">
+                        <i class="bi bi-square-fill me-1 {% if t.status == 'Available' %}text-emerald{% elif t.status == 'Occupied' %}text-danger{% elif t.status == 'Reserved' %}text-primary{% else %}text-warning{% endif %}" style="font-size: 0.6rem;"></i>
+                        {{ t.table_number }}
+                    </td>
+                    <td><span class="badge bg-dark text-secondary">{{ t.zone }}</span></td>
+                    <td class="text-secondary">{{ t.capacity }} guests</td>
+                    <td>
+                        {% if t.status == 'Available' %}
+                        <span class="badge badge-table-available">Available</span>
+                        {% elif t.status == 'Occupied' %}
+                        <span class="badge badge-table-occupied">Occupied</span>
+                        {% elif t.status == 'Reserved' %}
+                        <span class="badge badge-table-reserved">Reserved</span>
+                        {% else %}
+                        <span class="badge badge-table-cleaning">Needs Cleaning</span>
+                        {% endif %}
+                    </td>
+                    <td><span class="badge bg-secondary">{{ t.order_count }} orders</span></td>
+                    <td class="text-warning fw-bold">${{ "%.2f"|format(t.revenue) }}</td>
+                    <td>
+                        {% if t.status == 'Occupied' %}
+                        <span class="text-white small"><i class="bi bi-stopwatch text-danger me-1"></i>{{ t.seated_min }}m seated</span>
+                        {% elif t.status == 'Needs Cleaning' %}
+                        <span class="{% if t.has_cleaning_delay %}text-danger fw-bold{% else %}text-warning{% endif %} small">
+                            <i class="bi bi-exclamation-triangle-fill me-1"></i>{{ t.cleaning_wait_min }}m wait
+                        </span>
+                        {% else %}
+                        <span class="text-secondary small">--</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="progress flex-grow-1" style="height: 6px; background-color: rgba(255,255,255,0.1);">
+                                <div class="progress-bar {% if t.utilization_pct >= 80 %}bg-danger{% elif t.utilization_pct >= 50 %}bg-warning{% else %}bg-emerald{% endif %}" style="width: {{ t.utilization_pct }}%;"></div>
+                            </div>
+                            <span class="small text-white fw-bold" style="min-width: 38px;">{{ t.utilization_pct }}%</span>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- SECTION 4: STAFF PERFORMANCE ANALYTICS (ACTUAL DATABASE LOGS ONLY)       -->
+<!-- ========================================================================= -->
+<div class="glass-card mb-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+        <div>
+            <div class="d-flex align-items-center gap-2">
+                <h5 class="fw-bold text-white m-0"><i class="bi bi-person-badge-fill text-warning me-2"></i>Staff Operational Activity & Response</h5>
+                <span class="badge bg-success-subtle text-success border border-success" style="font-size: 0.68rem;">
+                    <i class="bi bi-shield-check me-1"></i> AUDITED ACTIVITY LEDGER
+                </span>
+            </div>
+            <small class="text-secondary">Actual staff shift attendance, service response calls, and table sanitization</small>
+        </div>
+        <div>
+            {% if staff_perf.pending_service_count > 0 %}
+            <span class="badge bg-danger text-white"><i class="bi bi-bell-fill me-1"></i>{{ staff_perf.pending_service_count }} Pending Service Calls</span>
+            {% else %}
+            <span class="badge bg-emerald-subtle text-emerald border border-emerald"><i class="bi bi-check-circle-fill me-1"></i>0 Pending Calls</span>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="custom-table">
+            <thead>
+                <tr>
+                    <th>Staff Member</th>
+                    <th>Role</th>
+                    <th>Shift Status</th>
+                    <th>Last Check-In</th>
+                    <th>Shift Close / Status</th>
+                    <th>Tables Attended</th>
+                    <th>Sanitization Tasks</th>
+                    <th>Avg Service Response</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in staff_perf.staff_stats %}
+                <tr>
+                    <td class="text-white fw-bold">
+                        <i class="bi bi-person-circle text-warning me-2"></i>{{ s.name }}
+                    </td>
+                    <td><span class="badge bg-dark text-secondary">{{ s.role }}</span></td>
+                    <td>
+                        {% if s.is_checked_in %}
+                        <span class="badge badge-table-available"><i class="bi bi-dot"></i>Checked-In</span>
+                        {% else %}
+                        <span class="badge bg-secondary">Off Duty</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-secondary small">{{ s.checkin_str }}</td>
+                    <td class="text-secondary small">{{ s.checkout_str }}</td>
+                    <td>
+                        <span class="badge bg-secondary">{{ s.tables_served_count }} tasks</span>
+                    </td>
+                    <td>
+                        <span class="badge bg-secondary">{{ s.cleaning_tasks_count }} cleaned</span>
+                    </td>
+                    <td>
+                        <span class="{% if 'N/A' in s.avg_response_display %}text-secondary{% else %}text-emerald fw-semibold{% endif %} small">
+                            {{ s.avg_response_display }}
+                        </span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="small text-secondary mt-2">
+        <i class="bi bi-info-circle me-1 text-warning"></i>
+        <em>Policy: Staff metrics are derived strictly from physical activity logs. Unrecorded metrics show "N/A - No service logs".</em>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- SECTION 5: MACHINE LEARNING DEMAND FORECASTING (SCIKIT-LEARN REGRESSORS)  -->
+<!-- ========================================================================= -->
+<div class="glass-card mb-4" style="border-left: 4px solid #f59e0b;">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <h5 class="fw-bold text-white m-0"><i class="bi bi-cpu-fill text-warning me-2"></i>ML Demand Forecasting & Operational Projections</h5>
+                <span class="badge bg-warning-subtle text-warning border border-warning" style="font-size: 0.68rem;">
+                    <i class="bi bi-stars me-1"></i> SCIKIT-LEARN REGRESSORS
+                </span>
+            </div>
+            <small class="text-secondary">
+                Trained on 2,190 historical dining shifts • Model: <code>RandomForestRegressor</code> & <code>GradientBoostingRegressor</code>
+            </small>
+        </div>
+        <div class="d-flex gap-2">
+            <span class="badge bg-dark text-warning border border-secondary" style="font-size: 0.75rem;">
+                Revenue R²: <strong>{{ "%.4f"|format(model_metrics.revenue_model.r2_score) }}</strong>
+            </span>
+            <span class="badge bg-dark text-emerald border border-secondary" style="font-size: 0.75rem;">
+                Orders R²: <strong>{{ "%.4f"|format(model_metrics.orders_model.r2_score) }}</strong>
+            </span>
+            <span class="badge bg-dark text-info border border-secondary" style="font-size: 0.75rem;">
+                MAE: <strong>${{ "%.2f"|format(model_metrics.revenue_model.mae) }}</strong>
+            </span>
+        </div>
+    </div>
+
+    <!-- Today's Service Shift Projections -->
+    <h6 class="text-white fw-bold mb-2">Today's Shift Projections ({{ today_forecast.day_name }})</h6>
+    <div class="row g-3 mb-4">
+        {% for s in today_forecast.shifts %}
+        <div class="col-12 col-md-4">
+            <div class="p-3 rounded" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(245,158,11,0.2);">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-white fw-bold">{{ s.shift }} Shift</span>
+                    <span class="badge {% if s.rush_intensity >= 70 %}bg-danger{% elif s.rush_intensity >= 40 %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                        Rush: {{ s.rush_intensity }}%
+                    </span>
+                </div>
+                <div class="d-flex justify-content-between align-items-baseline">
+                    <div class="fs-4 fw-bold text-warning">${{ "%.2f"|format(s.predicted_revenue) }}</div>
+                    <div class="small text-secondary">{{ s.predicted_orders }} orders (~{{ s.predicted_footfall }} covers)</div>
+                </div>
+                <div class="progress mt-2" style="height: 4px; background: rgba(255,255,255,0.08);">
+                    <div class="progress-bar bg-warning" style="width: {{ s.rush_intensity }}%;"></div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- 7-Day Forward Demand Projection Table -->
+    <h6 class="text-white fw-bold mb-2">Upcoming 7-Day Operational Demand Forecast</h6>
+    <div class="table-responsive mb-4">
+        <table class="custom-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Day</th>
+                    <th>Projected Revenue</th>
+                    <th>Projected Orders</th>
+                    <th>Projected Footfall</th>
+                    <th>Peak Shift</th>
+                    <th>Rush Intensity</th>
+                    <th>Staffing Recommendation</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for f in weekly_forecast %}
+                <tr>
+                    <td class="text-white">{{ f.date }}</td>
+                    <td class="text-white fw-semibold">{{ f.day_name }}</td>
+                    <td class="text-warning fw-bold">${{ "%.2f"|format(f.total_revenue) }}</td>
+                    <td class="text-white">{{ f.total_orders }} orders</td>
+                    <td class="text-emerald fw-semibold">{{ f.total_footfall }} guests</td>
+                    <td><span class="badge bg-dark text-warning">{{ f.peak_shift }}</span></td>
+                    <td>
+                        <span class="badge {% if f.peak_rush_score >= 75 %}bg-danger{% elif f.peak_rush_score >= 50 %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                            {{ f.peak_rush_score }}%
+                        </span>
+                    </td>
+                    <td class="small text-secondary">
+                        {% if f.is_peak_heavy %}
+                        <span class="text-danger fw-bold"><i class="bi bi-exclamation-circle-fill me-1"></i>Full Crew Required</span>
+                        {% else %}
+                        <span class="text-emerald"><i class="bi bi-check-circle me-1"></i>Standard Crew</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Menu Item Demand Forecast -->
+    <h6 class="text-white fw-bold mb-2">Forecasted Menu Item Demand (Top Dishes)</h6>
+    <div class="table-responsive">
+        <table class="custom-table">
+            <thead>
+                <tr>
+                    <th>Dish / Offering</th>
+                    <th>Category</th>
+                    <th>Price</th>
+                    <th>Forecasted Units</th>
+                    <th>Projected Dish Revenue</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for dish in dish_forecast %}
+                <tr>
+                    <td class="text-white fw-semibold">{{ dish.name }}</td>
+                    <td><span class="badge bg-dark text-secondary">{{ dish.category }}</span></td>
+                    <td class="text-secondary">${{ "%.2f"|format(dish.price) }}</td>
+                    <td>
+                        <span class="badge bg-warning text-dark fw-bold">{{ dish.forecasted_units }} portions</span>
+                    </td>
+                    <td class="text-warning fw-bold">${{ "%.2f"|format(dish.forecasted_revenue) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- SECTION 6: WEEKLY MANAGER REPORT & OPERATIONAL INSIGHTS                  -->
+<!-- ========================================================================= -->
+<div class="glass-card mb-4" id="weeklyReportSection">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h5 class="fw-bold text-white m-0"><i class="bi bi-file-earmark-text-fill text-warning me-2"></i>Weekly Manager Operational Report</h5>
+            <small class="text-secondary">Synthesized operational debrief with actionable management recommendations</small>
+        </div>
+        <button onclick="window.print()" class="btn btn-sm btn-outline-warning">
+            <i class="bi bi-printer me-1"></i> Print / Save Report
+        </button>
+    </div>
+
+    <div class="p-3 rounded mb-3" style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06);">
+        <h6 class="text-white fw-bold mb-2"><i class="bi bi-lightbulb-fill text-warning me-2"></i>Actionable Management Insights</h6>
+        <ul class="m-0 ps-3 text-secondary" style="line-height: 1.8;">
+            {% for item in weekly_report.insights %}
+            <li><strong class="text-white">{{ item }}</strong></li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center text-secondary small pt-2 border-top border-secondary border-opacity-25">
+        <div>Generated by: <strong>Aura Luxe Smart RestoManager</strong> (Phase 5 Analytics Core)</div>
+        <div>Model Baseline: <strong>Scikit-Learn GradientBoosted & RandomForest Regressors</strong></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<!-- Chart.js 4.4.2 via CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // Styling constants matching Luxury Charcoal & Amber Theme
+    const AMBER = '#f59e0b';
+    const AMBER_LIGHT = '#fbbf24';
+    const EMERALD = '#10b981';
+    const RED = '#ef4444';
+    const BLUE = '#3b82f6';
+    const PURPLE = '#8b5cf6';
+    const GRID_COLOR = 'rgba(255, 255, 255, 0.06)';
+    const TEXT_MUTED = '#9ca3af';
+
+    // 1. Peak Hours Distribution Bar Chart
+    const peakCtx = document.getElementById('peakHoursChart').getContext('2d');
+    const hourlyLabels = {{ peak.hourly_labels|tojson }};
+    const hourlyData = {{ peak.hourly_counts|tojson }};
+
+    new Chart(peakCtx, {
+        type: 'bar',
+        data: {
+            labels: hourlyLabels,
+            datasets: [{
+                label: 'Footfall (Guests)',
+                data: hourlyData,
+                backgroundColor: hourlyData.map((val, idx) => (idx >= 18 && idx <= 21) ? 'rgba(245, 158, 11, 0.85)' : 'rgba(59, 130, 246, 0.45)'),
+                borderColor: hourlyData.map((val, idx) => (idx >= 18 && idx <= 21) ? AMBER_LIGHT : BLUE),
+                borderWidth: 1,
+                borderRadius: 4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: function (ctx) { return `${ctx.parsed.y} guests (${ctx.label})`; }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    grid: { display: false },
+                    ticks: { color: TEXT_MUTED, maxTicksLimit: 12, font: { size: 10 } }
+                },
+                y: {
+                    grid: { color: GRID_COLOR },
+                    ticks: { color: TEXT_MUTED, font: { size: 10 } }
+                }
+            }
+        }
+    });
+
+    // 2. Day of Week Traffic Trend Line Chart
+    const dailyCtx = document.getElementById('dailyTrafficChart').getContext('2d');
+    const dowLabels = {{ peak.dow_labels|tojson }};
+    const dowData = {{ peak.dow_counts|tojson }};
+
+    new Chart(dailyCtx, {
+        type: 'line',
+        data: {
+            labels: dowLabels,
+            datasets: [{
+                label: 'Total Visits',
+                data: dowData,
+                borderColor: AMBER,
+                backgroundColor: 'rgba(245, 158, 11, 0.12)',
+                fill: true,
+                tension: 0.35,
+                pointBackgroundColor: AMBER_LIGHT,
+                pointBorderColor: '#181b22',
+                pointBorderWidth: 2,
+                pointRadius: 5
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false }
+            },
+            scales: {
+                x: {
+                    grid: { display: false },
+                    ticks: { color: TEXT_MUTED, font: { size: 10 } }
+                },
+                y: {
+                    grid: { color: GRID_COLOR },
+                    ticks: { color: TEXT_MUTED, font: { size: 10 } }
+                }
+            }
+        }
+    });
+
+    // 3. Table Status Doughnut Chart
+    const tableCtx = document.getElementById('tableStatusChart').getContext('2d');
+    new Chart(tableCtx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Available', 'Occupied', 'Reserved', 'Needs Cleaning'],
+            datasets: [{
+                data: [{{ kpis.available_tables }}, {{ kpis.occupied_tables }}, {{ kpis.reserved_tables }}, {{ kpis.cleaning_tables }}],
+                backgroundColor: [EMERALD, RED, BLUE, AMBER],
+                borderColor: '#181b22',
+                borderWidth: 3
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '72%',
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: { color: TEXT_MUTED, boxWidth: 12, font: { size: 11 } }
+                }
+            }
+        }
+    });
+
+    // 4. Zone Utilization Horizontal Bar Chart
+    const zoneCtx = document.getElementById('zoneUtilizationChart').getContext('2d');
+    const zoneLabels = [{% for z in table_perf.zone_breakdown %}'{{ z.zone }}',{% endfor %}];
+    const zoneData = [{% for z in table_perf.zone_breakdown %}{{ z.avg_utilization }},{% endfor %}];
+
+    new Chart(zoneCtx, {
+        type: 'bar',
+        data: {
+            labels: zoneLabels,
+            datasets: [{
+                label: 'Utilization %',
+                data: zoneData,
+                backgroundColor: [
+                    'rgba(245, 158, 11, 0.75)',
+                    'rgba(16, 185, 129, 0.75)',
+                    'rgba(139, 92, 246, 0.75)',
+                    'rgba(59, 130, 246, 0.75)'
+                ],
+                borderRadius: 4
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: function (ctx) { return `${ctx.parsed.x}% Utilization`; }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    max: 100,
+                    grid: { color: GRID_COLOR },
+                    ticks: { color: TEXT_MUTED, callback: v => v + '%' }
+                },
+                y: {
+                    grid: { display: false },
+                    ticks: { color: TEXT_MUTED }
+                }
+            }
+        }
+    });
+});
+</script>
+{% endblock %}

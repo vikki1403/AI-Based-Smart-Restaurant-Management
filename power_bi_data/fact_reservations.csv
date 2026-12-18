@@ -1,0 +1,5 @@
+ReservationID,GuestName,PartySize,ReservationDate,ReservationTime,Status,TableID,CreatedAt
+3,TechCorp VIP Dinner,10,2026-11-11,19:00,Confirmed,10,2026-11-10 16:00:57
+4,Sophia Montgomery,2,2026-11-11,20:30,Confirmed,2,2026-11-10 16:00:57
+1,Julian & Claire Rossi,4,2026-11-10,19:30,Confirmed,4,2026-11-10 16:00:57
+2,Dr. Robert Sterling,2,2026-11-10,20:00,Confirmed,8,2026-11-10 16:00:57

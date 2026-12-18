@@ -1,0 +1,15 @@
+ForecastDate,DayName,IsWeekend,ProjectedRevenue,ProjectedOrders,ProjectedFootfall,PeakShift,PeakRushScore,ModelSource
+2026-12-18,Friday,1,11276.43,163,359,Dinner,100.0,Scikit-Learn Regression Ensemble
+2026-12-19,Saturday,1,11958.96,175,385,Dinner,100.0,Scikit-Learn Regression Ensemble
+2026-12-20,Sunday,1,10163.08,147,324,Dinner,99.6,Scikit-Learn Regression Ensemble
+2026-12-21,Monday,0,7426.41,110,243,Dinner,77.5,Scikit-Learn Regression Ensemble
+2026-12-22,Tuesday,0,8727.66,132,289,Dinner,94.1,Scikit-Learn Regression Ensemble
+2026-12-23,Wednesday,0,8736.56,132,289,Dinner,94.1,Scikit-Learn Regression Ensemble
+2026-12-24,Thursday,0,10398.10,152,334,Dinner,94.1,Scikit-Learn Regression Ensemble
+2026-12-25,Friday,1,11276.43,172,380,Dinner,100.0,Scikit-Learn Regression Ensemble
+2026-12-26,Saturday,1,11958.96,175,385,Dinner,100.0,Scikit-Learn Regression Ensemble
+2026-12-27,Sunday,1,10163.08,147,324,Dinner,99.6,Scikit-Learn Regression Ensemble
+2026-12-28,Monday,0,7426.41,110,243,Dinner,77.5,Scikit-Learn Regression Ensemble
+2026-12-29,Tuesday,0,8727.66,132,289,Dinner,94.1,Scikit-Learn Regression Ensemble
+2026-12-30,Wednesday,0,8736.56,132,289,Dinner,94.1,Scikit-Learn Regression Ensemble
+2026-12-31,Thursday,0,10398.10,152,334,Dinner,94.1,Scikit-Learn Regression Ensemble

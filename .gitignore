@@ -1,0 +1,43 @@
+# Python & Virtual Environments
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.Python
+
+# Environment Secrets & Credential Files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+credentials.json
+*secrets*.json
+
+# Local Databases & Uploaded Media
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+instance/*.db
+instance/*.sqlite
+instance/*.sqlite3
+instance/uploads/
+
+# OS & Editor Metadata
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Test & Temporary Artifacts
+.pytest_cache/
+htmlcov/
+.coverage
+*.log

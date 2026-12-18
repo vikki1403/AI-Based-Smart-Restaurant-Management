@@ -1,0 +1,235 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+        <h3 class="text-white fw-bold m-0"><i class="bi bi-bag-check-fill text-warning me-2"></i>Live Orders & Kitchen Display System</h3>
+        <p class="text-secondary small m-0">Orchestrate live customer orders, advance tickets through kitchen prep, and manage billing completion.</p>
+    </div>
+    <div class="d-flex gap-2 align-items-center">
+        <a href="{{ url_for('main.new_order') }}" class="btn-gold">
+            <i class="bi bi-cart-plus-fill"></i> Create New Order (POS)
+        </a>
+    </div>
+</div>
+
+<!-- Order Summary Stats -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="glass-card p-3 d-flex align-items-center justify-content-between">
+            <div>
+                <span class="text-secondary small fw-semibold">Pending Approval</span>
+                <div class="fs-4 fw-bold text-warning">{{ pending_count }}</div>
+            </div>
+            <div class="stat-icon-wrapper"><i class="bi bi-hourglass-split"></i></div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="glass-card p-3 d-flex align-items-center justify-content-between">
+            <div>
+                <span class="text-secondary small fw-semibold">In Kitchen (Prep)</span>
+                <div class="fs-4 fw-bold text-white">{{ kitchen_count }}</div>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-emerald"><i class="bi bi-fire"></i></div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="glass-card p-3 d-flex align-items-center justify-content-between">
+            <div>
+                <span class="text-secondary small fw-semibold">Ready to Serve</span>
+                <div class="fs-4 fw-bold text-success">{{ ready_count }}</div>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-blue"><i class="bi bi-bell-fill"></i></div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="glass-card p-3 d-flex align-items-center justify-content-between">
+            <div>
+                <span class="text-secondary small fw-semibold">Completed Tickets</span>
+                <div class="fs-4 fw-bold text-info">{{ completed_count }}</div>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-purple"><i class="bi bi-check-circle-fill"></i></div>
+        </div>
+    </div>
+</div>
+
+<!-- Order Status Filter Pills -->
+<div class="glass-card mb-4 p-3 d-flex flex-wrap align-items-center gap-2">
+    <span class="text-secondary small fw-semibold me-2"><i class="bi bi-filter-circle text-warning"></i> Filter:</span>
+    <a href="{{ url_for('main.orders') }}" class="filter-pill {% if selected_status == 'all' %}active{% endif %}">All Tickets ({{ orders|length }})</a>
+    <a href="{{ url_for('main.orders', status='Pending') }}" class="filter-pill {% if selected_status == 'Pending' %}active{% endif %}">Pending ({{ pending_count }})</a>
+    <a href="{{ url_for('main.orders', status='Preparing') }}" class="filter-pill {% if selected_status in ['Preparing', 'In Kitchen'] %}active{% endif %}">Preparing ({{ kitchen_count }})</a>
+    <a href="{{ url_for('main.orders', status='Ready') }}" class="filter-pill {% if selected_status == 'Ready' %}active{% endif %}">Ready ({{ ready_count }})</a>
+    <a href="{{ url_for('main.orders', status='Completed') }}" class="filter-pill {% if selected_status == 'Completed' %}active{% endif %}">Completed ({{ completed_count }})</a>
+</div>
+
+<!-- Orders Grid -->
+<div class="row g-4">
+    {% for order in orders %}
+    <div class="col-12 col-lg-6 col-xl-4">
+        <div class="glass-card h-100 d-flex flex-column justify-content-between p-4" style="border-top: 3px solid {% if order.status in ['Pending', 'Preparing', 'In Kitchen', 'Cooking'] %}var(--gold-primary){% elif order.status == 'Ready' %}#10b981{% else %}#3b82f6{% endif %};">
+            <div>
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div>
+                        <span class="fw-bold fs-5 text-warning">{{ order.order_code }}</span>
+                        <div class="small text-secondary"><i class="bi bi-clock me-1"></i> {{ order.created_at.strftime('%H:%M • %b %d') }}</div>
+                    </div>
+                    <div class="text-end">
+                        {% if order.status in ['Pending', 'Cooking', 'In Kitchen', 'Preparing'] %}
+                            <span class="badge badge-luxury badge-occupied">{{ order.status }}</span>
+                        {% elif order.status == 'Ready' %}
+                            <span class="badge badge-luxury badge-available">{{ order.status }}</span>
+                        {% else %}
+                            <span class="badge badge-luxury badge-reserved">{{ order.status }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="p-2 rounded mb-3" style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-glass);">
+                    <div class="d-flex justify-content-between small">
+                        <span class="text-secondary">Guest: <strong class="text-white">{{ order.customer_name }}</strong></span>
+                        <span class="text-secondary">
+                            Location: 
+                            <strong class="text-warning">
+                                {% if order.table %}
+                                    Table {{ order.table.table_number }} ({{ order.table.zone }})
+                                {% else %}
+                                    {{ order.order_type }}
+                                {% endif %}
+                            </strong>
+                        </span>
+                    </div>
+                </div>
+
+                <h6 class="text-secondary small fw-bold text-uppercase mb-2">Ticket Items ({{ order.items|length }}):</h6>
+                <ul class="list-unstyled mb-3">
+                    {% for item in order.items %}
+                    <li class="d-flex justify-content-between py-1 small border-bottom border-secondary border-opacity-10">
+                        <span class="text-white">
+                            <span class="badge bg-secondary me-1">{{ item.quantity }}x</span>
+                            {{ item.menu_item.name if item.menu_item else 'Gourmet Dish' }}
+                        </span>
+                        <span class="text-warning fw-semibold">${{ "%.2f"|format(item.unit_price * item.quantity) }}</span>
+                    </li>
+                    {% endfor %}
+                </ul>
+
+                {% if order.notes %}
+                <div class="p-2 rounded mb-3 small bg-dark border border-secondary text-light">
+                    <i class="bi bi-chat-left-quote text-warning me-1"></i> <em>"{{ order.notes }}"</em>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="pt-3 border-top border-secondary border-opacity-25">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <span class="text-secondary small">Total Bill:</span>
+                        <div class="fs-5 fw-bold text-warning">${{ "%.2f"|format(order.total_amount) }}</div>
+                    </div>
+
+                    <!-- Advance Status Forms -->
+                    <div>
+                        {% if order.status == 'Pending' %}
+                        <form action="{{ url_for('main.update_order_status', order_id=order.id) }}" method="POST" class="d-inline">
+                            <input type="hidden" name="status" value="Preparing">
+                            <button type="submit" class="btn-gold btn-sm">
+                                <i class="bi bi-fire"></i> Start Preparing
+                            </button>
+                        </form>
+                        {% elif order.status in ['Preparing', 'In Kitchen', 'Cooking'] %}
+                        <form action="{{ url_for('main.update_order_status', order_id=order.id) }}" method="POST" class="d-inline">
+                            <input type="hidden" name="status" value="Ready">
+                            <button type="submit" class="btn-gold btn-sm">
+                                <i class="bi bi-bell"></i> Mark Ready
+                            </button>
+                        </form>
+                        {% elif order.status == 'Ready' %}
+                        <form action="{{ url_for('main.update_order_status', order_id=order.id) }}" method="POST" class="d-inline">
+                            <input type="hidden" name="status" value="Completed">
+                            <button type="submit" class="btn btn-success btn-sm">
+                                <i class="bi bi-check2-circle"></i> Complete & Free Table
+                            </button>
+                        </form>
+                        {% else %}
+                        <span class="badge bg-success py-2 px-3"><i class="bi bi-check-all me-1"></i> Completed</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Footer with Receipt / Delete -->
+                <div class="d-flex justify-content-between align-items-center pt-2 border-top border-secondary border-opacity-10">
+                    <button class="btn btn-outline-light btn-sm py-1 px-2" style="font-size: 0.75rem;" 
+                            data-bs-toggle="modal" data-bs-target="#receiptModal-{{ order.id }}">
+                        <i class="bi bi-receipt"></i> View Receipt
+                    </button>
+
+                    <form action="{{ url_for('main.delete_order', order_id=order.id) }}" method="POST" onsubmit="return confirm('Delete order ticket {{ order.order_code }}?');">
+                        <button type="submit" class="btn btn-outline-danger btn-sm py-1 px-2" style="font-size: 0.75rem;">
+                            <i class="bi bi-trash"></i> Delete
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Order Receipt View -->
+    <div class="modal fade" id="receiptModal-{{ order.id }}" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content glass-card border border-warning" style="background: rgba(18, 22, 32, 0.98);">
+                <div class="modal-header border-secondary border-opacity-25">
+                    <h5 class="modal-title text-white fw-bold"><i class="bi bi-receipt text-warning me-2"></i>Receipt #{{ order.order_code }}</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="text-center mb-4">
+                        <h5 class="text-white fw-bold mb-0">AURA LUXE BISTRO</h5>
+                        <div class="text-secondary small">Artisanal Fine Dining & Lounge</div>
+                        <div class="text-muted" style="font-size: 0.75rem;">{{ order.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</div>
+                    </div>
+
+                    <div class="d-flex justify-content-between small text-secondary mb-2">
+                        <span>Guest: <strong class="text-white">{{ order.customer_name }}</strong></span>
+                        <span>Table: <strong class="text-warning">{{ order.table.table_number if order.table else order.order_type }}</strong></span>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-dark table-sm border-secondary">
+                            <thead>
+                                <tr class="text-secondary small">
+                                    <th>Item</th>
+                                    <th>Qty</th>
+                                    <th class="text-end">Price</th>
+                                    <th class="text-end">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for oi in order.items %}
+                                <tr>
+                                    <td>{{ oi.menu_item.name if oi.menu_item else 'Gourmet Dish' }}</td>
+                                    <td>{{ oi.quantity }}</td>
+                                    <td class="text-end">${{ "%.2f"|format(oi.unit_price) }}</td>
+                                    <td class="text-end text-warning">${{ "%.2f"|format(oi.quantity * oi.unit_price) }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <th colspan="3" class="text-end">Grand Total:</th>
+                                    <th class="text-end text-warning fs-6">${{ "%.2f"|format(order.total_amount) }}</th>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary border-opacity-25">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn-gold btn-sm" onclick="window.print();"><i class="bi bi-printer"></i> Print Ticket</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

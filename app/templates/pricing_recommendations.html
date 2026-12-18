@@ -1,0 +1,538 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<!-- Top Header & Actions -->
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+    <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+            <h3 class="text-white fw-bold m-0"><i class="bi bi-stars text-warning me-2"></i>AI Food Recommendations & Smart Pricing</h3>
+            <span class="badge bg-warning text-dark fw-bold px-2 py-1" style="font-size: 0.72rem;">
+                Phase 6 Core
+            </span>
+        </div>
+        <p class="text-secondary small m-0">
+            Intelligent culinary pairings, customer dietary recommendations, demand velocity segmentation, and manager-approved dynamic pricing.
+        </p>
+    </div>
+
+    <!-- Quick Action Buttons -->
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <form method="POST" action="{{ url_for('pricing.trigger_generate_suggestions') }}" class="m-0">
+            <button type="submit" class="btn btn-sm btn-outline-warning">
+                <i class="bi bi-arrow-clockwise me-1"></i> Recalculate Suggestions
+            </button>
+        </form>
+        <a href="{{ url_for('main.menu') }}" class="btn btn-sm btn-glass text-white">
+            <i class="bi bi-journal-richtext me-1"></i> View Menu Catalog
+        </a>
+        <a href="{{ url_for('main.new_order') }}" class="btn btn-sm btn-warning text-dark fw-bold">
+            <i class="bi bi-cart-plus-fill me-1"></i> POS Order Terminal
+        </a>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- KPI OVERVIEW CARDS                                                        -->
+<!-- ========================================================================= -->
+<div class="row g-3 mb-4">
+    <!-- Pending Pricing Reviews -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="glass-card stat-card" style="border-left: 4px solid var(--gold-primary);">
+            <div>
+                <div class="stat-label">Pending Pricing Proposals</div>
+                <div class="stat-value text-warning">{{ pending_count }} <span style="font-size: 0.9rem;" class="text-secondary">items</span></div>
+                <div class="stat-footnote text-secondary">Awaiting manager decision</div>
+            </div>
+            <div class="stat-icon-wrapper"><i class="bi bi-tag-fill"></i></div>
+        </div>
+    </div>
+
+    <!-- High Demand Items -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="glass-card stat-card">
+            <div>
+                <div class="stat-label">High Demand Offerings</div>
+                <div class="stat-value text-emerald">{{ high_demand_count }} <span style="font-size: 0.9rem;" class="text-secondary">dishes</span></div>
+                <div class="stat-footnote text-secondary">Top sales velocity tier</div>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-emerald"><i class="bi bi-fire"></i></div>
+        </div>
+    </div>
+
+    <!-- Low Demand Items -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="glass-card stat-card">
+            <div>
+                <div class="stat-label">Low Velocity Items</div>
+                <div class="stat-value text-white">{{ low_demand_count }} <span style="font-size: 0.9rem;" class="text-secondary">dishes</span></div>
+                <div class="stat-footnote text-secondary">Eligible for combo promotions</div>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-blue"><i class="bi bi-megaphone-fill"></i></div>
+        </div>
+    </div>
+
+    <!-- Manager Approvals -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="glass-card stat-card">
+            <div>
+                <div class="stat-label">Manager Decision History</div>
+                <div class="stat-value text-white">
+                    <span class="text-emerald">{{ approved_count }}</span> / <span class="text-danger">{{ rejected_count }}</span>
+                </div>
+                <div class="stat-footnote text-secondary">Approved vs Rejected proposals</div>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-purple"><i class="bi bi-check2-circle"></i></div>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- SECTION 1: SMART MENU PRICING SUGGESTIONS (MANAGER DECISION CONSOLE)       -->
+<!-- ========================================================================= -->
+<div class="glass-card mb-4" style="border-left: 4px solid #f59e0b;">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <h5 class="fw-bold text-white m-0"><i class="bi bi-sliders text-warning me-2"></i>Smart Menu Pricing Proposals</h5>
+                <span class="badge bg-warning-subtle text-warning border border-warning" style="font-size: 0.68rem;">
+                    MANAGER APPROVAL REQUIRED
+                </span>
+            </div>
+            <small class="text-secondary">
+                Calculated proposals based on order frequency, ingredient costs, and demand velocity. 
+                <strong>Prices are never modified automatically.</strong>
+            </small>
+        </div>
+        <div class="small text-secondary">
+            <i class="bi bi-shield-exclamation text-warning me-1"></i>
+            <em>Notice: Suggested prices do not guarantee higher revenue.</em>
+        </div>
+    </div>
+
+    {% if pending_suggestions %}
+    <div class="table-responsive">
+        <table class="custom-table align-middle">
+            <thead>
+                <tr>
+                    <th>Gourmet Dish</th>
+                    <th>Current Price</th>
+                    <th>Suggested Price</th>
+                    <th>Adjustment</th>
+                    <th>Strategy & Reason</th>
+                    <th>Cost & Margin Analysis</th>
+                    <th style="min-width: 170px;">Manager Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for sug in pending_suggestions %}
+                <tr>
+                    <td>
+                        <span class="text-white fw-bold d-block">{{ sug.menu_item.name }}</span>
+                        <small class="text-secondary">{{ sug.menu_item.category.name if sug.menu_item.category else 'General' }}</small>
+                    </td>
+                    <td class="text-white fw-semibold">${{ "%.2f"|format(sug.current_price) }}</td>
+                    <td class="text-warning fw-bold fs-6">${{ "%.2f"|format(sug.suggested_price) }}</td>
+                    <td>
+                        {% if sug.price_change > 0 %}
+                        <span class="badge bg-danger-subtle text-danger border border-danger">
+                            +${{ "%.2f"|format(sug.price_change) }} (+{{ "%.1f"|format(sug.change_pct) }}%)
+                        </span>
+                        {% else %}
+                        <span class="badge bg-emerald-subtle text-emerald border border-emerald">
+                            ${{ "%.2f"|format(sug.price_change) }} ({{ "%.1f"|format(sug.change_pct) }}%)
+                        </span>
+                        {% endif %}
+                    </td>
+                    <td style="max-width: 320px;">
+                        <span class="badge bg-dark text-warning mb-1">{{ sug.suggestion_type }}</span>
+                        <div class="small text-secondary" style="font-size: 0.78rem; line-height: 1.4;">
+                            {{ sug.reason }}
+                        </div>
+                    </td>
+                    <td class="small" style="max-width: 200px;">
+                        {% if sug.menu_item.cost_price %}
+                        <span class="text-emerald d-block"><i class="bi bi-check-circle me-1"></i>Cost: ${{ "%.2f"|format(sug.menu_item.cost_price) }}</span>
+                        <span class="text-secondary">Margin: {{ "%.1f"|format(((sug.current_price - sug.menu_item.cost_price) / sug.current_price) * 100) }}%</span>
+                        {% else %}
+                        <span class="text-secondary"><i class="bi bi-info-circle me-1 text-warning"></i>Cost data not configured (Profit margin calculation omitted)</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="d-flex gap-2">
+                            <!-- Approve Form -->
+                            <form method="POST" action="{{ url_for('pricing.approve_suggestion', suggestion_id=sug.id) }}" class="m-0">
+                                <button type="submit" class="btn btn-sm btn-emerald text-white fw-semibold" title="Approve price change and update menu">
+                                    <i class="bi bi-check-lg me-1"></i> Approve
+                                </button>
+                            </form>
+                            <!-- Reject Form -->
+                            <form method="POST" action="{{ url_for('pricing.reject_suggestion', suggestion_id=sug.id) }}" class="m-0">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Reject suggestion and keep current price">
+                                    <i class="bi bi-x-lg me-1"></i> Reject
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="text-center py-4 text-secondary">
+        <i class="bi bi-check2-circle text-emerald fs-1 d-block mb-2"></i>
+        All pricing suggestions have been reviewed. Menu prices are fully aligned with current demand analysis.
+    </div>
+    {% endif %}
+
+    <!-- Pricing Decision History -->
+    {% if history_suggestions %}
+    <div class="mt-4 pt-3 border-top border-secondary border-opacity-25">
+        <button class="btn btn-sm btn-glass text-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#decisionHistoryCollapse">
+            <i class="bi bi-clock-history me-1"></i> Toggle Pricing Decision History ({{ history_suggestions|length }} records)
+        </button>
+
+        <div class="collapse mt-3" id="decisionHistoryCollapse">
+            <div class="table-responsive">
+                <table class="custom-table small">
+                    <thead>
+                        <tr>
+                            <th>Dish</th>
+                            <th>Proposed Price</th>
+                            <th>Status</th>
+                            <th>Strategy</th>
+                            <th>Decided At</th>
+                            <th>Notes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for hs in history_suggestions %}
+                        <tr>
+                            <td class="text-white">{{ hs.menu_item.name }}</td>
+                            <td class="text-warning">${{ "%.2f"|format(hs.suggested_price) }}</td>
+                            <td>
+                                {% if hs.status == 'Approved' %}
+                                <span class="badge badge-table-available">Approved</span>
+                                {% else %}
+                                <span class="badge bg-danger">Rejected</span>
+                                {% endif %}
+                            </td>
+                            <td><span class="badge bg-dark text-secondary">{{ hs.suggestion_type }}</span></td>
+                            <td class="text-secondary">{{ hs.decided_at.strftime('%b %d, %H:%M') if hs.decided_at else '--' }}</td>
+                            <td class="text-secondary">{{ hs.manager_notes or hs.reason[:60] ~ '...' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- ========================================================================= -->
+<!-- SECTION 2: AI FOOD RECOMMENDATION SYSTEM & SMART PAIRINGS                -->
+<!-- ========================================================================= -->
+<div class="row g-4 mb-4">
+    <!-- Frequently Ordered Food Combinations (Market Basket Analysis) -->
+    <div class="col-12 col-lg-6">
+        <div class="glass-card h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h5 class="fw-bold text-white m-0"><i class="bi bi-diagram-2 text-warning me-2"></i>Frequently Ordered Combinations</h5>
+                    <small class="text-secondary">Dish pairings identified from multi-item guest orders</small>
+                </div>
+                <span class="badge bg-emerald-subtle text-emerald border border-emerald" style="font-size: 0.7rem;">
+                    Co-occurrence Pairing
+                </span>
+            </div>
+
+            <div class="d-flex flex-column gap-3">
+                {% for pair in pairings %}
+                <div class="p-3 rounded" style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.06);">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <div class="fw-bold text-white">
+                            <span>{{ pair.item_a_name }}</span>
+                            <span class="text-warning mx-2">+</span>
+                            <span class="text-emerald">{{ pair.item_b_name }}</span>
+                        </div>
+                        <span class="badge bg-secondary" style="font-size: 0.68rem;">{{ pair.co_order_count }}x ordered</span>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center small text-secondary">
+                        <div style="max-width: 70%;">
+                            <i class="bi bi-sparkles text-warning me-1"></i>{{ pair.synergy_reason }}
+                        </div>
+                        <div class="text-end">
+                            <span class="text-decoration-line-through text-muted small">${{ "%.2f"|format(pair.combo_standard_price) }}</span>
+                            <span class="text-warning fw-bold d-block">${{ "%.2f"|format(pair.combo_bundle_price) }} combo</span>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Popular Items & Dietary Preference Filter -->
+    <div class="col-12 col-lg-6">
+        <div class="glass-card h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h5 class="fw-bold text-white m-0"><i class="bi bi-heart-fill text-danger me-2"></i>Popular & Dietary Recommendations</h5>
+                    <small class="text-secondary">Filter by guest culinary preferences or order frequency</small>
+                </div>
+            </div>
+
+            <!-- Preference Selector Pills -->
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <button type="button" class="btn btn-sm btn-glass active pref-filter-btn" data-pref="All">
+                    <i class="bi bi-grid-fill me-1"></i> All Popular
+                </button>
+                <button type="button" class="btn btn-sm btn-glass pref-filter-btn" data-pref="Chef Special">
+                    <i class="bi bi-star-fill text-warning me-1"></i> Chef's Specials
+                </button>
+                <button type="button" class="btn btn-sm btn-glass pref-filter-btn" data-pref="Vegetarian">
+                    <i class="bi bi-flower1 text-emerald me-1"></i> Vegetarian
+                </button>
+                <button type="button" class="btn btn-sm btn-glass pref-filter-btn" data-pref="Under 500 Calories">
+                    <i class="bi bi-heart-pulse text-info me-1"></i> Under 500 Cals
+                </button>
+                <button type="button" class="btn btn-sm btn-glass pref-filter-btn" data-pref="Prime Selection">
+                    <i class="bi bi-gem text-warning me-1"></i> Prime Cuts
+                </button>
+            </div>
+
+            <!-- Recommendation Display Cards Container -->
+            <div id="prefRecommendationsContainer" class="d-flex flex-column gap-2">
+                {% for item in popular_items %}
+                <div class="p-2 px-3 rounded d-flex justify-content-between align-items-center" style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.05);">
+                    <div>
+                        <span class="text-white fw-bold">{{ item.name }}</span>
+                        <span class="badge bg-dark text-secondary ms-1" style="font-size: 0.68rem;">{{ item.category }}</span>
+                        {% if item.is_chef_special %}
+                        <span class="badge bg-warning text-dark ms-1" style="font-size: 0.65rem;">Chef's Pick</span>
+                        {% endif %}
+                        <small class="text-secondary d-block" style="font-size: 0.72rem;">{{ item.reason }}</small>
+                    </div>
+                    <div class="text-end">
+                        <span class="text-warning fw-bold d-block">${{ "%.2f"|format(item.price) }}</span>
+                        <span class="badge bg-secondary" style="font-size: 0.65rem;">{{ item.badge }}</span>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- SECTION 3: FOOD DEMAND ANALYSIS & FORECASTING INTEGRATION                 -->
+<!-- ========================================================================= -->
+<div class="glass-card mb-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <h5 class="fw-bold text-white m-0"><i class="bi bi-graph-up-arrow text-warning me-2"></i>Food Demand Velocity & Future Demand Projection</h5>
+                <span class="badge bg-success-subtle text-success border border-success" style="font-size: 0.68rem;">
+                    <i class="bi bi-shield-check me-1"></i> VERIFIED ORDER HISTORY
+                </span>
+                <span class="badge bg-warning-subtle text-warning border border-warning" style="font-size: 0.68rem;">
+                    <i class="bi bi-cpu me-1"></i> SCIKIT-LEARN FORECAST
+                </span>
+            </div>
+            <small class="text-secondary">Comparing actual order history against projected future demand from Phase 5 regression models</small>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="custom-table">
+            <thead>
+                <tr>
+                    <th>Offering</th>
+                    <th>Category</th>
+                    <th>Dietary Type</th>
+                    <th>Price</th>
+                    <th>Cost Price & Margin</th>
+                    <th>Actual Orders</th>
+                    <th>Sales Velocity Tier</th>
+                    <th>Future Demand (Predicted)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in demand.all_items %}
+                <tr>
+                    <td class="text-white fw-bold">
+                        {% if row.item.is_chef_special %}
+                        <i class="bi bi-star-fill text-warning me-1"></i>
+                        {% endif %}
+                        {{ row.item.name }}
+                    </td>
+                    <td><span class="badge bg-dark text-secondary">{{ row.item.category.name if row.item.category else 'General' }}</span></td>
+                    <td>
+                        <span class="badge bg-dark text-light border border-secondary" style="font-size: 0.7rem;">
+                            {{ row.item.dietary_type or 'Standard' }}
+                        </span>
+                    </td>
+                    <td class="text-warning fw-semibold">${{ "%.2f"|format(row.item.price) }}</td>
+                    <td class="small">
+                        {% if row.margin_pct is not none %}
+                        <span class="text-emerald fw-semibold">{{ row.margin_display }}</span>
+                        {% else %}
+                        <span class="text-secondary"><em>Not Configured</em></span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="badge bg-secondary">{{ row.demand.orders_count }} orders</span>
+                        <small class="text-secondary d-block" style="font-size: 0.68rem;">${{ "%.2f"|format(row.demand.revenue) }}</small>
+                    </td>
+                    <td>
+                        {% if row.demand.demand_tier == 'High Demand' %}
+                        <span class="badge bg-danger-subtle text-danger border border-danger">High Demand</span>
+                        {% elif row.demand.demand_tier == 'Steady Demand' %}
+                        <span class="badge bg-emerald-subtle text-emerald border border-emerald">Steady Demand</span>
+                        {% else %}
+                        <span class="badge bg-secondary">Low Demand</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="badge bg-warning text-dark fw-bold">~{{ row.predicted_units }} portions / day</span>
+                        <small class="text-secondary d-block" style="font-size: 0.68rem;">ML Forecast</small>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- SECTION 4: GUEST PERSONALIZATION TESTER (DEMO INTEGRATION)                -->
+<!-- ========================================================================= -->
+<div class="glass-card mb-4 p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h6 class="text-white fw-bold m-0"><i class="bi bi-person-check-fill text-warning me-2"></i>Personalized Recommendation Simulator</h6>
+            <small class="text-secondary">Test customer-tailored recommendations vs fallback popular recommendations</small>
+        </div>
+        <span class="badge bg-dark text-secondary">POS Integration Simulator</span>
+    </div>
+
+    <div class="row g-3 align-items-center mb-3">
+        <div class="col-12 col-md-5">
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-dark border-secondary text-secondary"><i class="bi bi-person"></i></span>
+                <input type="text" id="simGuestInput" class="form-control bg-dark text-white border-secondary" placeholder="Enter guest name (e.g. Marcus Vance or Guest)">
+                <button type="button" id="simGuestBtn" class="btn btn-warning text-dark fw-bold">
+                    Test Recommendation
+                </button>
+            </div>
+        </div>
+        <div class="col-12 col-md-7 small text-secondary">
+            <em>Enter an existing customer name to see order-history personalization, or leave empty/new name to test automatic fallback to popular house selections.</em>
+        </div>
+    </div>
+
+    <div id="simGuestResult" class="p-3 rounded" style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); display: none;">
+        <!-- Filled dynamically via JS -->
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // 1. Dietary Preference Filter Switcher
+    const prefButtons = document.querySelectorAll('.pref-filter-btn');
+    const prefContainer = document.getElementById('prefRecommendationsContainer');
+
+    prefButtons.forEach(btn => {
+        btn.addEventListener('click', async () => {
+            prefButtons.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+
+            const pref = btn.getAttribute('data-pref');
+            prefContainer.innerHTML = '<div class="text-center py-3 text-secondary"><div class="spinner-border spinner-border-sm text-warning me-2"></div>Loading recommendations...</div>';
+
+            try {
+                let url = '/api/recommendations';
+                if (pref !== 'All') {
+                    url += `?preference=${encodeURIComponent(pref)}`;
+                }
+                const res = await fetch(url);
+                const data = await res.json();
+
+                if (!data.recommendations || data.recommendations.length === 0) {
+                    prefContainer.innerHTML = '<div class="text-center py-3 text-secondary">No matching dishes found for this filter.</div>';
+                    return;
+                }
+
+                let html = '';
+                data.recommendations.forEach(item => {
+                    html += `
+                        <div class="p-2 px-3 rounded d-flex justify-content-between align-items-center" style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.05);">
+                            <div>
+                                <span class="text-white fw-bold">${item.name}</span>
+                                <span class="badge bg-dark text-secondary ms-1" style="font-size: 0.68rem;">${item.category || ''}</span>
+                                ${item.is_chef_special ? '<span class="badge bg-warning text-dark ms-1" style="font-size: 0.65rem;">Chef Pick</span>' : ''}
+                                <small class="text-secondary d-block" style="font-size: 0.72rem;">${item.reason}</small>
+                            </div>
+                            <div class="text-end">
+                                <span class="text-warning fw-bold d-block">$${parseFloat(item.price).toFixed(2)}</span>
+                                <span class="badge bg-secondary" style="font-size: 0.65rem;">Recommended</span>
+                            </div>
+                        </div>
+                    `;
+                });
+                prefContainer.innerHTML = html;
+            } catch (err) {
+                prefContainer.innerHTML = '<div class="text-danger py-2">Error loading recommendations.</div>';
+            }
+        });
+    });
+
+    // 2. Guest Personalization Simulator
+    const guestInput = document.getElementById('simGuestInput');
+    const guestBtn = document.getElementById('simGuestBtn');
+    const guestResult = document.getElementById('simGuestResult');
+
+    guestBtn.addEventListener('click', async () => {
+        const name = guestInput.value.trim();
+        guestResult.style.display = 'block';
+        guestResult.innerHTML = '<div class="text-secondary"><div class="spinner-border spinner-border-sm text-warning me-2"></div>Evaluating guest profile...</div>';
+
+        try {
+            const res = await fetch(`/api/recommendations?customer_name=${encodeURIComponent(name)}`);
+            const data = await res.json();
+
+            let badgeHtml = data.recommendations[0]?.is_personalized 
+                ? '<span class="badge bg-success text-white mb-2"><i class="bi bi-person-check-fill me-1"></i>Personalized from Prior Order History</span>'
+                : '<span class="badge bg-secondary mb-2"><i class="bi bi-info-circle me-1"></i>Popular House Fallback (No Prior Order History)</span>';
+
+            let itemsHtml = '';
+            data.recommendations.forEach(r => {
+                itemsHtml += `
+                    <div class="col-12 col-md-6 mb-2">
+                        <div class="p-2 rounded bg-dark border border-secondary border-opacity-25">
+                            <div class="d-flex justify-content-between">
+                                <strong class="text-white">${r.name}</strong>
+                                <span class="text-warning fw-bold">$${parseFloat(r.price).toFixed(2)}</span>
+                            </div>
+                            <div class="small text-secondary" style="font-size: 0.72rem;">${r.reason}</div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            guestResult.innerHTML = `
+                <div>${badgeHtml}</div>
+                <div class="row g-2 mt-1">${itemsHtml}</div>
+            `;
+        } catch (err) {
+            guestResult.innerHTML = '<div class="text-danger">Failed to retrieve guest recommendations.</div>';
+        }
+    });
+});
+</script>
+{% endblock %}
+

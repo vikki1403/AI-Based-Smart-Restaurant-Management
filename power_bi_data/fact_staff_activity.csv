@@ -1,0 +1,23 @@
+ActivityID,StaffID,StaffName,TableID,TableNumber,ActionType,Timestamp,EventDetails
+22,,System / Host,3,T-03,Service Attended,2026-11-27 05:30:21,Floor Server attended service request at Table T-03 (Response time: 0s)
+21,,System / Host,2,T-02,Table Cleaned,2026-11-27 05:25:31,Sanitation Staff completed sanitization & reset for Table T-02.
+20,,System / Host,6,P-01,Service Requested,2026-11-27 05:25:03,Customer pressed Service Call button at Table P-01
+19,,System / Host,1,T-01,Table Cleaned,2026-11-27 05:14:27,Sanitation Staff completed sanitization & reset for Table T-01.
+18,,System / Host,,,Menu Price Approved,2026-11-27 05:13:13,Manager approved price change for 'Sparkling Yuzu Blossom': $8.50 -> $9.00 (High Demand Adjustment)
+17,,System / Host,1,T-01,Table Vacated,2026-11-10 16:19:32,Guests departed Table T-01. Table marked for sanitation/cleaning.
+16,,System / Host,1,T-01,Guests Seated,2026-11-10 16:19:32,Guests seated at Table T-01. Occupancy timer started.
+15,,System / Host,,,Queue Added,2026-11-10 16:19:32,"Customer Lady Catherine added to waitlist as Ticket #Q-108 (3 guests, Est. wait: 53m)"
+14,,System / Host,1,T-01,Table Vacated,2026-11-10 16:17:57,Guests departed Table T-01. Table marked for sanitation/cleaning.
+13,,System / Host,1,T-01,Guests Seated,2026-11-10 16:17:57,Guests seated at Table T-01. Occupancy timer started.
+12,,System / Host,5,T-05,Queue Seated,2026-11-10 16:17:57,Customer Duchess of York (#Q-TEST-SEAT) seated at Table T-05.
+11,,System / Host,,,Customer Notified,2026-11-10 16:17:56,Notification recorded for Ticket #Q-TEST-NOTIFY (Lord Ravensworth). Table ready.
+10,,System / Host,,,Queue Added,2026-11-10 16:17:56,"Customer Lady Catherine added to waitlist as Ticket #Q-104 (3 guests, Est. wait: 23m)"
+9,1,Alex Rivera,3,T-03,Service Attended,2026-11-10 16:06:18,Alex Rivera attended service request at Table T-03 (Response time: 320s)
+8,,System / Host,3,T-03,Service Requested,2026-11-10 16:06:18,Customer pressed Service Call button at Table T-03
+7,1,Alex Rivera,,,Check-Out,2026-11-10 16:06:18,Alex Rivera (Lead Server) signed off duty.
+6,1,Alex Rivera,,,Check-In,2026-11-10 16:06:18,Alex Rivera (Lead Server) signed on duty.
+5,,System / Host,2,T-02,Table Vacated,2026-11-10 16:06:18,Guests departed Table T-02. Table marked for sanitation/cleaning.
+4,1,Alex Rivera,5,T-05,Table Cleaned,2026-11-10 16:06:18,Alex Rivera completed sanitization & reset for Table T-05.
+3,,System / Host,2,T-02,Guests Seated,2026-11-10 16:06:18,Guests seated at Table T-02. Occupancy timer started.
+1,1,Alex Rivera,,,Check-In,2026-11-10 13:00:57,Shift started at Floor Console
+2,2,Sophia Lin,,,Check-In,2026-11-10 13:00:57,Shift started at Executive Lounge

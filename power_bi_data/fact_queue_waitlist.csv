@@ -1,0 +1,9 @@
+QueueID,TicketNumber,CustomerName,PartySize,Status,ArrivalTime,NotifiedAt,SeatedAt,ActualWaitMinutes,AssignedTableID
+8,Q-108,Lady Catherine,3,Waiting,2026-11-10 16:19:32,,,,
+7,Q-TEST-REJECT,Sir Percival,2,Waiting,2026-11-10 16:17:57,,,,
+6,Q-TEST-SEAT,Duchess of York,2,Seated,2026-11-10 16:17:57,,2026-11-10 16:17:57,0.0,5
+5,Q-TEST-NOTIFY,Lord Ravensworth,2,Notified,2026-11-10 16:17:56,2026-11-10 16:17:56,,,
+4,Q-104,Lady Catherine,3,Waiting,2026-11-10 16:17:56,,,,
+3,Q-103,Sterling Family,6,Waiting,2026-11-10 16:09:56,,,,
+1,Q-101,Arthur Pendelton,2,Waiting,2026-11-10 16:03:56,,,,
+2,Q-102,Dr. Evelyn Reed,4,Notified,2026-11-10 15:59:56,2026-11-10 16:15:56,,,

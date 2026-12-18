@@ -1,0 +1,313 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<!-- Active Computer Vision & Waiter Response Alerts (Phase 3 Requirement) -->
+{% if service_alerts or cleaning_alerts %}
+<div class="mb-4">
+    {% for alert in service_alerts %}
+    <div class="alert alert-danger d-flex align-items-center justify-content-between p-3 mb-2 border-0 shadow" role="alert" style="background: rgba(220, 38, 38, 0.95); backdrop-filter: blur(8px);">
+        <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-exclamation-octagon-fill fs-4 text-white"></i>
+            <div>
+                <strong class="text-white">5-MINUTE WAITER DELAY ALERT:</strong>
+                <span class="text-light ms-1">Table <strong>{{ alert.table_number }}</strong> has been waiting for staff response for {{ alert.wait_minutes }} minutes!</span>
+            </div>
+        </div>
+        <a href="{{ url_for('vision.monitoring_dashboard') }}" class="btn btn-light btn-sm fw-bold">
+            <i class="bi bi-person-check me-1 text-danger"></i> Dispatch Staff
+        </a>
+    </div>
+    {% endfor %}
+
+    {% for calert in cleaning_alerts %}
+    <div class="alert alert-warning d-flex align-items-center justify-content-between p-3 mb-2 border-0 shadow" role="alert" style="background: rgba(217, 119, 6, 0.95); backdrop-filter: blur(8px);">
+        <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-trash-fill fs-4 text-white"></i>
+            <div>
+                <strong class="text-white">CLEANING DELAY ALERT:</strong>
+                <span class="text-light ms-1">Table <strong>{{ calert.table_number }}</strong> has been vacated for {{ calert.cleaning_minutes }} minutes without cleaning confirmation!</span>
+            </div>
+        </div>
+        <a href="{{ url_for('vision.monitoring_dashboard') }}" class="btn btn-dark btn-sm fw-bold">
+            <i class="bi bi-check2 me-1 text-warning"></i> Confirm Cleaning
+        </a>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<!-- Executive Welcome Banner -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="glass-card p-4 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3" style="border-left: 4px solid var(--gold-primary);">
+            <div>
+                <span class="badge badge-chef-special mb-2"><i class="bi bi-camera-video-fill me-1"></i> OpenCV Smart Table Monitoring Active</span>
+                <h2 class="text-white fw-bold m-0">Aura Luxe Bistro & Lounge</h2>
+                <p class="text-secondary small m-0 mt-1">AI-assisted restaurant orchestration console, computer vision monitoring & POS management.</p>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <a href="{{ url_for('vision.monitoring_dashboard') }}" class="btn-gold">
+                    <i class="bi bi-camera-video"></i> Live CV Monitor
+                </a>
+                <a href="{{ url_for('main.new_order') }}" class="btn-outline-gold">
+                    <i class="bi bi-plus-circle"></i> Create Order (POS)
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Key Performance Stat Cards (Phase 3 Complete Metrics) -->
+<div class="row g-3 mb-4">
+    <!-- Card 1: Available Tables -->
+    <div class="col-6 col-lg-3">
+        <div class="glass-card glass-card-interactive stat-card">
+            <div>
+                <div class="stat-label">Available Tables</div>
+                <div class="stat-value text-success">{{ available_tables }} <span class="fs-6 text-muted">/ {{ total_tables }}</span></div>
+                <div class="stat-footnote">
+                    <span class="text-success"><i class="bi bi-check-circle-fill"></i> Green ROI</span>
+                    <span>Ready to Seat</span>
+                </div>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-emerald">
+                <i class="bi bi-door-open-fill"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- Card 2: Occupied Tables -->
+    <div class="col-6 col-lg-3">
+        <div class="glass-card glass-card-interactive stat-card">
+            <div>
+                <div class="stat-label">Occupied (Seated)</div>
+                <div class="stat-value text-danger">{{ occupied_tables }} <span class="fs-6 text-muted">({{ occupancy_rate }}%)</span></div>
+                <div class="stat-footnote">
+                    <span class="text-danger"><i class="bi bi-person-fill"></i> Red ROI</span>
+                    <span>Active Timers</span>
+                </div>
+            </div>
+            <div class="stat-icon-wrapper" style="background: rgba(239, 68, 68, 0.15); color: #ef4444; border-color: rgba(239, 68, 68, 0.3);">
+                <i class="bi bi-people-fill"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- Card 3: Tables Needing Cleaning -->
+    <div class="col-6 col-lg-3">
+        <div class="glass-card glass-card-interactive stat-card">
+            <div>
+                <div class="stat-label">Needs Cleaning</div>
+                <div class="stat-value text-warning">{{ cleaning_tables }}</div>
+                <div class="stat-footnote">
+                    <span class="text-warning"><i class="bi bi-brush-fill"></i> Sanitation</span>
+                    <span>Cleaning Timers</span>
+                </div>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-blue">
+                <i class="bi bi-brush"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- Card 4: Active Service Calls -->
+    <div class="col-6 col-lg-3">
+        <div class="glass-card glass-card-interactive stat-card">
+            <div>
+                <div class="stat-label">Service Requests</div>
+                <div class="stat-value text-info">{{ active_service_requests }}</div>
+                <div class="stat-footnote">
+                    <span class="text-info"><i class="bi bi-bell-fill"></i> 5m Timer</span>
+                    <span>Staff Calls</span>
+                </div>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-purple">
+                <i class="bi bi-bell"></i>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Main Operational Layout: Floor Preview + Live Orders -->
+<div class="row g-4 mb-4">
+    <!-- Live Dining Floor Plan Preview with Live Occupancy Timers -->
+    <div class="col-12 col-xl-7">
+        <div class="glass-card h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h5 class="fw-bold text-white m-0"><i class="bi bi-diagram-3-fill text-warning me-2"></i>Floor Status & Live Seating Timers</h5>
+                    <small class="text-secondary">Monitored in real-time via OpenCV Computer Vision</small>
+                </div>
+                <a href="{{ url_for('vision.monitoring_dashboard') }}" class="btn-glass btn-sm text-warning text-decoration-none">
+                    <i class="bi bi-camera-video me-1"></i> Open CV Feed
+                </a>
+            </div>
+
+            <div class="row g-3">
+                {% for table in tables[:8] %}
+                <div class="col-6 col-md-3">
+                    <div class="glass-card table-card status-{{ table.status }} p-3 h-100 d-flex flex-column justify-content-between"
+                         style="border-top: 3px solid {% if table.status == 'Occupied' %}#ef4444{% elif table.status == 'Available' %}#10b981{% elif table.status == 'Needs Cleaning' %}#f59e0b{% else %}#3b82f6{% endif %};">
+                        <div>
+                            <div class="d-flex justify-content-between align-items-start mb-1">
+                                <span class="table-num">{{ table.table_number }}</span>
+                                <span class="table-zone-badge"><i class="bi bi-person-fill"></i> {{ table.capacity }}</span>
+                            </div>
+                            <div class="small text-secondary mb-2">{{ table.zone }}</div>
+
+                            {% if table.status == 'Occupied' %}
+                                <span class="badge bg-danger text-white mb-2" style="font-size: 0.68rem;">RED: OCCUPIED</span>
+                                {% if table.seated_at %}
+                                <div class="text-secondary" style="font-size: 0.72rem;">
+                                    <i class="bi bi-stopwatch text-warning me-1"></i> Seated: {{ table.seated_at.strftime('%H:%M') }}
+                                </div>
+                                {% endif %}
+                            {% elif table.status == 'Available' %}
+                                <span class="badge bg-success text-dark fw-bold mb-2" style="font-size: 0.68rem;">GREEN: AVAILABLE</span>
+                            {% elif table.status == 'Needs Cleaning' %}
+                                <span class="badge bg-warning text-dark fw-bold mb-2" style="font-size: 0.68rem;">NEEDS CLEANING</span>
+                            {% else %}
+                                <span class="badge bg-primary text-white mb-2" style="font-size: 0.68rem;">RESERVED</span>
+                            {% endif %}
+                        </div>
+
+                        <div class="mt-2 pt-2 border-top border-secondary border-opacity-10 text-end">
+                            <a href="{{ url_for('vision.monitoring_dashboard') }}" class="text-warning small text-decoration-none" style="font-size: 0.72rem;">
+                                Monitor <i class="bi bi-arrow-right"></i>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div class="text-end mt-3">
+                <a href="{{ url_for('main.tables') }}" class="btn-glass text-warning text-decoration-none">
+                    View Complete Floor Plan ({{ total_tables }} Tables) <i class="bi bi-arrow-right"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Live Orders Stream -->
+    <div class="col-12 col-xl-5">
+        <div class="glass-card h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h5 class="fw-bold text-white m-0"><i class="bi bi-receipt-cutoff text-warning me-2"></i>Live Service Orders</h5>
+                    <small class="text-secondary">Recent tickets from dining floor and bar</small>
+                </div>
+                <a href="{{ url_for('main.orders') }}" class="btn-glass btn-sm text-decoration-none">
+                    All Orders
+                </a>
+            </div>
+
+            <div class="table-responsive">
+                <table class="custom-table">
+                    <thead>
+                        <tr>
+                            <th>Ticket</th>
+                            <th>Guest / Table</th>
+                            <th>Total</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for order in recent_orders %}
+                        <tr>
+                            <td>
+                                <span class="fw-bold text-warning">{{ order.order_code }}</span>
+                                <div class="text-muted" style="font-size: 0.72rem;">{{ order.created_at.strftime('%H:%M') }}</div>
+                            </td>
+                            <td>
+                                <div class="text-white fw-semibold">{{ order.customer_name }}</div>
+                                <div class="text-secondary small">{{ order.table.table_number if order.table else 'Takeaway' }} • {{ order.items|length }} items</div>
+                            </td>
+                            <td class="text-white fw-bold">
+                                ${{ "%.2f"|format(order.total_amount) }}
+                            </td>
+                            <td>
+                                {% if order.status in ['Pending', 'Cooking', 'In Kitchen', 'Preparing'] %}
+                                    <span class="badge badge-luxury badge-occupied">{{ order.status }}</span>
+                                {% elif order.status == 'Ready' %}
+                                    <span class="badge badge-luxury badge-available">{{ order.status }}</span>
+                                {% else %}
+                                    <span class="badge badge-luxury badge-reserved">{{ order.status }}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Secondary Insights: Top Selling Gourmet Dishes & Fast Shortcuts -->
+<div class="row g-4">
+    <!-- Top Selling Gourmet Items -->
+    <div class="col-12 col-lg-8">
+        <div class="glass-card">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h5 class="fw-bold text-white m-0"><i class="bi bi-award-fill text-warning me-2"></i>Top Moving Gourmet Dishes</h5>
+                    <small class="text-secondary">Real order item frequencies from SQLite database records</small>
+                </div>
+                <a href="{{ url_for('main.menu') }}" class="btn-glass btn-sm text-decoration-none">Explore Menu</a>
+            </div>
+
+            <div class="row g-3">
+                {% for item in top_items %}
+                <div class="col-12 col-md-6">
+                    <div class="p-3 rounded-3" style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-glass);">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <span class="badge bg-warning text-dark mb-1 fw-bold">Rank #{{ loop.index }}</span>
+                                <h6 class="text-white fw-bold mb-1">{{ item.name }}</h6>
+                                <span class="text-warning fw-semibold">${{ "%.2f"|format(item.price) }}</span>
+                            </div>
+                            <div class="text-end">
+                                <span class="badge bg-dark border border-secondary text-light px-2 py-1">
+                                    {{ item.total_qty }} Ordered
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Management Actions -->
+    <div class="col-12 col-lg-4">
+        <div class="glass-card">
+            <h5 class="fw-bold text-white mb-3"><i class="bi bi-lightning-charge-fill text-warning me-2"></i>Quick Actions</h5>
+            
+            <div class="d-grid gap-2">
+                <a href="{{ url_for('queue.queue_dashboard') }}" class="btn-gold justify-content-between">
+                    <span><i class="bi bi-person-lines-fill me-2"></i>Smart Waitlist Queue ({{ waiting_queue_count }} Waiting)</span>
+                    <i class="bi bi-chevron-right"></i>
+                </a>
+                <a href="{{ url_for('vision.monitoring_dashboard') }}" class="btn-outline-gold justify-content-between">
+                    <span><i class="bi bi-camera-video me-2"></i>Smart Vision Table Monitor</span>
+                    <i class="bi bi-chevron-right"></i>
+                </a>
+                <a href="{{ url_for('main.new_order') }}" class="btn-outline-gold justify-content-between">
+                    <span><i class="bi bi-cart-plus me-2"></i>New POS Order</span>
+                    <i class="bi bi-chevron-right"></i>
+                </a>
+                <a href="{{ url_for('main.tables') }}" class="btn-outline-gold justify-content-between">
+                    <span><i class="bi bi-door-open me-2"></i>Manage Floor Tables</span>
+                    <i class="bi bi-chevron-right"></i>
+                </a>
+                <a href="{{ url_for('main.reservations') }}" class="btn-outline-gold justify-content-between">
+                    <span><i class="bi bi-calendar-plus me-2"></i>New Reservation</span>
+                    <i class="bi bi-chevron-right"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

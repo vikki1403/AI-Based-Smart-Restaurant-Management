@@ -1,0 +1,409 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<!-- Next Customer to Be Seated Spotlight Banner -->
+{% if next_customer %}
+<div class="glass-card mb-4 p-4 d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3" 
+     style="border-left: 4px solid var(--gold-primary); background: linear-gradient(135deg, rgba(245, 158, 11, 0.08) 0%, rgba(18, 22, 32, 0.85) 100%);">
+    <div class="d-flex align-items-center gap-3">
+        <div class="stat-icon-wrapper" style="width: 58px; height: 58px; font-size: 1.6rem;">
+            <i class="bi bi-person-check-fill text-warning"></i>
+        </div>
+        <div>
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-warning text-dark fw-bold">NEXT UP FOR SEATING</span>
+                <span class="fs-5 fw-bold text-white">{{ next_customer.customer_name }}</span>
+                <span class="badge bg-dark border border-secondary text-warning fw-bold">{{ next_customer.queue_number }}</span>
+            </div>
+            <div class="text-secondary small mt-1">
+                Party of <strong class="text-white">{{ next_customer.party_size }} guests</strong> • Arrived at {{ next_customer.arrival_time.strftime('%H:%M') }}
+                {% if next_customer.notes %}• <em class="text-muted">"{{ next_customer.notes }}"</em>{% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        {% if next_customer.status == 'Waiting' %}
+        <form action="{{ url_for('queue.notify_customer', entry_id=next_customer.id) }}" method="POST">
+            <button type="submit" class="btn btn-outline-warning btn-sm">
+                <i class="bi bi-bell-fill"></i> Notify Customer
+            </button>
+        </form>
+        {% else %}
+        <span class="badge badge-luxury badge-available"><i class="bi bi-check-all"></i> Customer Notified</span>
+        {% endif %}
+
+        <button class="btn btn-gold btn-sm" data-bs-toggle="modal" data-bs-target="#seatModal-{{ next_customer.id }}">
+            <i class="bi bi-door-open-fill"></i> Assign Table & Seat
+        </button>
+    </div>
+</div>
+{% endif %}
+
+<!-- Page Title & Primary Action -->
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+        <h3 class="text-white fw-bold m-0"><i class="bi bi-person-lines-fill text-warning me-2"></i>Smart Queue & Waitlist Management</h3>
+        <p class="text-secondary small m-0">Dynamic waiting-time predictions, capacity table matching, and automated customer turnover pacing.</p>
+    </div>
+    <div class="d-flex gap-2 align-items-center">
+        <button class="btn-gold" data-bs-toggle="modal" data-bs-target="#addQueueModal">
+            <i class="bi bi-plus-circle-fill"></i> Add Walk-In Customer
+        </button>
+    </div>
+</div>
+
+<!-- Queue Dashboard Metrics -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="glass-card p-3 d-flex align-items-center justify-content-between">
+            <div>
+                <span class="text-secondary small fw-semibold">Waiting</span>
+                <div class="fs-4 fw-bold text-warning">{{ waiting_count }}</div>
+            </div>
+            <div class="stat-icon-wrapper"><i class="bi bi-hourglass-split"></i></div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="glass-card p-3 d-flex align-items-center justify-content-between">
+            <div>
+                <span class="text-secondary small fw-semibold">Queue Length</span>
+                <div class="fs-4 fw-bold text-white">{{ queue_length }}</div>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-blue"><i class="bi bi-list-ol"></i></div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="glass-card p-3 d-flex align-items-center justify-content-between">
+            <div>
+                <span class="text-secondary small fw-semibold">Avg Wait</span>
+                <div class="fs-4 fw-bold text-info">{{ avg_wait_minutes }}m</div>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-purple"><i class="bi bi-speedometer2"></i></div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="glass-card p-3 d-flex align-items-center justify-content-between">
+            <div>
+                <span class="text-secondary small fw-semibold">Available Tables</span>
+                <div class="fs-4 fw-bold text-success">{{ available_tables|length }}</div>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-emerald"><i class="bi bi-check-circle-fill"></i></div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="glass-card p-3 d-flex align-items-center justify-content-between">
+            <div>
+                <span class="text-secondary small fw-semibold">Notified</span>
+                <div class="fs-4 fw-bold text-warning">{{ notified_count }}</div>
+            </div>
+            <div class="stat-icon-wrapper"><i class="bi bi-bell-fill"></i></div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="glass-card p-3 d-flex align-items-center justify-content-between">
+            <div>
+                <span class="text-secondary small fw-semibold">Seated Today</span>
+                <div class="fs-4 fw-bold text-white">{{ seated_count }}</div>
+            </div>
+            <div class="stat-icon-wrapper stat-icon-emerald"><i class="bi bi-check-all"></i></div>
+        </div>
+    </div>
+</div>
+
+<!-- Main Row: Queue List + Live Wait-Time Estimator Widget -->
+<div class="row g-4 mb-4">
+    <!-- Left Column: Waitlist Table -->
+    <div class="col-12 col-xl-8">
+        <div class="glass-card h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h5 class="fw-bold text-white m-0"><i class="bi bi-people-fill text-warning me-2"></i>Active Waitlist Ledger</h5>
+                    <small class="text-secondary">Sorted by priority & arrival time • Dynamic wait predictions</small>
+                </div>
+                <span class="badge bg-dark border border-secondary text-secondary">
+                    Total: {{ entries_data|length }} Tickets
+                </span>
+            </div>
+
+            <div class="table-responsive">
+                <table class="custom-table">
+                    <thead>
+                        <tr>
+                            <th>Ticket</th>
+                            <th>Guest Info</th>
+                            <th>Party</th>
+                            <th>Status</th>
+                            <th>Est. Wait / Seating</th>
+                            <th>Recommended Table</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in entries_data %}
+                        {% set q = item.entry %}
+                        <tr>
+                            <td>
+                                <span class="fw-bold fs-6 text-warning">{{ q.queue_number }}</span>
+                                <div class="text-muted" style="font-size: 0.7rem;">In: {{ q.arrival_time.strftime('%H:%M') }} ({{ item.elapsed_min }}m ago)</div>
+                            </td>
+                            <td>
+                                <div class="text-white fw-bold">{{ q.customer_name }}</div>
+                                <div class="text-muted small"><i class="bi bi-telephone text-secondary me-1"></i>{{ q.phone or 'Walk-in' }}</div>
+                                {% if q.notes %}
+                                <div class="text-secondary" style="font-size: 0.72rem;"><em>"{{ q.notes }}"</em></div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="badge bg-dark border border-secondary text-white px-2 py-1">
+                                    <i class="bi bi-person-fill text-warning me-1"></i>{{ q.party_size }}p
+                                </span>
+                            </td>
+                            <td>
+                                {% if q.status == 'Waiting' %}
+                                    <span class="badge badge-luxury badge-occupied">{{ q.status }}</span>
+                                {% elif q.status == 'Notified' %}
+                                    <span class="badge badge-luxury badge-available"><i class="bi bi-bell-fill"></i> Notified</span>
+                                    {% if q.notified_at %}
+                                    <div class="text-muted" style="font-size: 0.68rem;">At {{ q.notified_at.strftime('%H:%M') }}</div>
+                                    {% endif %}
+                                {% elif q.status == 'Seated' %}
+                                    <span class="badge bg-success text-white"><i class="bi bi-check-all"></i> Seated</span>
+                                    {% if q.assigned_table %}
+                                    <div class="text-warning small fw-bold">Table {{ q.assigned_table.table_number }}</div>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="badge bg-secondary text-white">{{ q.status }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if q.status in ['Waiting', 'Notified'] %}
+                                    {% if item.live_estimate.is_immediate %}
+                                        <span class="badge bg-success text-dark fw-bold">Ready to Seat</span>
+                                        <div class="text-success small" style="font-size: 0.72rem;">Table Available Now</div>
+                                    {% else %}
+                                        <div class="text-warning fw-bold">~{{ item.live_estimate.estimated_wait_minutes }} mins</div>
+                                        <div class="text-secondary small" style="font-size: 0.72rem;">Est. Seating: {{ item.live_estimate.estimated_seating_time }}</div>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="text-muted small">Completed</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if q.status in ['Waiting', 'Notified'] %}
+                                    {% if item.recommended_table %}
+                                        <span class="badge bg-dark border border-success text-success fw-bold">
+                                            <i class="bi bi-check-circle-fill me-1"></i> Table {{ item.recommended_table.table_number }}
+                                        </span>
+                                        <div class="text-muted" style="font-size: 0.7rem;">{{ item.recommended_table.zone }} ({{ item.recommended_table.capacity }}p)</div>
+                                    {% else %}
+                                        <span class="text-secondary small">
+                                            <i class="bi bi-hourglass me-1 text-warning"></i> {{ item.live_estimate.expected_next_table }}
+                                        </span>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="text-muted small">{{ q.assigned_table.table_number if q.assigned_table else '-' }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                <div class="d-inline-flex gap-1 align-items-center">
+                                    {% if q.status == 'Waiting' %}
+                                    <form action="{{ url_for('queue.notify_customer', entry_id=q.id) }}" method="POST" class="d-inline">
+                                        <button type="submit" class="btn btn-outline-warning btn-sm py-1 px-2" style="font-size: 0.72rem;" title="Mark Notified">
+                                            <i class="bi bi-bell"></i>
+                                        </button>
+                                    </form>
+                                    {% endif %}
+
+                                    {% if q.status in ['Waiting', 'Notified'] %}
+                                    <button class="btn btn-gold btn-sm py-1 px-2" style="font-size: 0.72rem;" 
+                                            data-bs-toggle="modal" data-bs-target="#seatModal-{{ q.id }}" title="Seat Customer">
+                                        <i class="bi bi-door-open"></i> Seat
+                                    </button>
+                                    {% endif %}
+
+                                    <!-- Delete Button -->
+                                    <form action="{{ url_for('queue.delete_queue_entry', entry_id=q.id) }}" method="POST" onsubmit="return confirm('Remove Ticket #{{ q.queue_number }}?');" class="d-inline">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm py-1 px-2" style="font-size: 0.72rem;" title="Remove Ticket">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+
+                        <!-- Modal: Seat Customer at Available Table -->
+                        <div class="modal fade" id="seatModal-{{ q.id }}" tabindex="-1" aria-hidden="true">
+                            <div class="modal-dialog modal-dialog-centered">
+                                <div class="modal-content glass-card border border-warning" style="background: rgba(18, 22, 32, 0.98);">
+                                    <div class="modal-header border-secondary border-opacity-25">
+                                        <h5 class="modal-title text-white fw-bold">
+                                            <i class="bi bi-door-open text-warning me-2"></i>Seat Ticket #{{ q.queue_number }} ({{ q.customer_name }})
+                                        </h5>
+                                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                                    </div>
+                                    <form action="{{ url_for('queue.seat_customer', entry_id=q.id) }}" method="POST">
+                                        <div class="modal-body">
+                                            <div class="p-3 rounded mb-3" style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-glass);">
+                                                <div class="d-flex justify-content-between small text-secondary">
+                                                    <span>Guest: <strong class="text-white">{{ q.customer_name }}</strong></span>
+                                                    <span>Party Size: <strong class="text-warning">{{ q.party_size }} Guests</strong></span>
+                                                </div>
+                                            </div>
+
+                                            <div class="mb-3">
+                                                <label class="form-label text-secondary small">Select Available Table *</label>
+                                                <select class="form-select bg-dark text-white border-secondary" name="table_id" required>
+                                                    <option value="" disabled selected>-- Select an Available Table --</option>
+                                                    {% for tbl in available_tables %}
+                                                    {% if tbl.capacity >= q.party_size %}
+                                                    <option value="{{ tbl.id }}" {% if item.recommended_table and item.recommended_table.id == tbl.id %}selected{% endif %}>
+                                                        Table {{ tbl.table_number }} ({{ tbl.zone }} • Capacity: {{ tbl.capacity }}p) [AVAILABLE]
+                                                    </option>
+                                                    {% endif %}
+                                                    {% endfor %}
+                                                </select>
+                                                <div class="form-text text-muted" style="font-size: 0.72rem;">
+                                                    <i class="bi bi-shield-check text-success me-1"></i> Strictly filtered to tables with status 'Available'. Occupied or Cleaning tables are excluded.
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer border-secondary border-opacity-25">
+                                            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                                            <button type="submit" class="btn-gold btn-sm"><i class="bi bi-check-lg"></i> Confirm Seating</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Interactive Prediction Simulator & Methodology -->
+    <div class="col-12 col-xl-4">
+        <div class="glass-card mb-4">
+            <h5 class="fw-bold text-white mb-3"><i class="bi bi-calculator text-warning me-2"></i>Waiting Time Estimator</h5>
+            <p class="text-secondary small mb-3">Live estimation calculator based on active Computer Vision floor occupancy, seated durations, and queue turnover.</p>
+
+            <div class="mb-3">
+                <label class="form-label text-secondary small">Test Party Size</label>
+                <div class="input-group">
+                    <input type="number" id="testPartyInput" class="form-control bg-dark text-white border-secondary" value="2" min="1" max="15">
+                    <button class="btn btn-outline-gold" type="button" id="calcEstimateBtn">
+                        <i class="bi bi-cpu"></i> Estimate
+                    </button>
+                </div>
+            </div>
+
+            <!-- Dynamic Result Card -->
+            <div class="p-3 rounded mb-3" id="estimateResultCard" style="background: rgba(0, 0, 0, 0.4); border: 1px solid var(--border-gold-subtle);">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-secondary small">Estimated Wait Time:</span>
+                    <span class="fs-4 fw-bold text-warning" id="resWaitTime">~10 mins</span>
+                </div>
+                <div class="d-flex justify-content-between small mb-1">
+                    <span class="text-secondary">Expected Seating Time:</span>
+                    <strong class="text-white" id="resSeatingTime">--:--</strong>
+                </div>
+                <div class="d-flex justify-content-between small mb-1">
+                    <span class="text-secondary">Queue Position:</span>
+                    <strong class="text-white" id="resQueuePos">#1 in queue</strong>
+                </div>
+                <div class="d-flex justify-content-between small">
+                    <span class="text-secondary">Best Table Match:</span>
+                    <strong class="text-success" id="resTableMatch">Table Available</strong>
+                </div>
+            </div>
+
+            <div class="p-2 rounded bg-dark border border-secondary text-secondary" style="font-size: 0.72rem;">
+                <i class="bi bi-info-circle text-warning me-1"></i>
+                <strong>Algorithm:</strong> Dynamic turnover model inspecting elapsed dining durations (`Table.seated_at`), capacity constraints, and queue pacing.
+            </div>
+        </div>
+
+        <!-- Available Floor Tables Quick View -->
+        <div class="glass-card">
+            <h6 class="fw-bold text-white mb-2"><i class="bi bi-door-open text-success me-1"></i>Currently Available Tables ({{ available_tables|length }})</h6>
+            <div class="d-flex flex-wrap gap-2">
+                {% for t in available_tables %}
+                <span class="badge bg-dark border border-success text-success p-2">
+                    {{ t.table_number }} ({{ t.capacity }}p)
+                </span>
+                {% else %}
+                <span class="text-danger small"><i class="bi bi-exclamation-circle me-1"></i>All tables currently occupied or in cleaning.</span>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Add Walk-In Customer to Queue -->
+<div class="modal fade" id="addQueueModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content glass-card border border-warning" style="background: rgba(18, 22, 32, 0.98);">
+            <div class="modal-header border-secondary border-opacity-25">
+                <h5 class="modal-title text-white fw-bold"><i class="bi bi-person-plus text-warning me-2"></i>Add Customer to Waitlist</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="{{ url_for('queue.add_to_queue') }}" method="POST">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label text-secondary small">Customer / Guest Name *</label>
+                        <input type="text" class="form-control bg-dark text-white border-secondary" name="customer_name" required placeholder="e.g. Liam Hemsworth">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-secondary small">Phone Number (Optional)</label>
+                        <input type="tel" class="form-control bg-dark text-white border-secondary" name="phone" placeholder="+1 555-0199">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-secondary small">Party Size (Number of Guests) *</label>
+                        <input type="number" min="1" max="20" class="form-control bg-dark text-white border-secondary" name="party_size" value="2" required id="modalPartyInput">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-secondary small">Dining Preferences / Notes</label>
+                        <textarea class="form-control bg-dark text-white border-secondary" name="notes" rows="2" placeholder="High chair, window seat, celebrating birthday..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary border-opacity-25">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn-gold btn-sm"><i class="bi bi-check-lg"></i> Issue Queue Ticket</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Dynamic Estimator Script -->
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const partyInput = document.getElementById('testPartyInput');
+    const calcBtn = document.getElementById('calcEstimateBtn');
+
+    async function fetchEstimate(partySize) {
+        try {
+            const resp = await fetch(`/api/queue/estimate?party_size=${partySize}`);
+            const data = await resp.json();
+
+            document.getElementById('resWaitTime').textContent = data.is_immediate ? 'Immediate' : `~${data.estimated_wait_minutes} mins`;
+            document.getElementById('resSeatingTime').textContent = data.estimated_seating_time;
+            document.getElementById('resQueuePos').textContent = `#${data.queue_position} in queue`;
+            document.getElementById('resTableMatch').textContent = data.recommended_table ? `Table ${data.recommended_table.table_number} (${data.recommended_table.capacity}p)` : data.expected_next_table;
+        } catch (err) {
+            console.error("Estimate fetch error:", err);
+        }
+    }
+
+    if (calcBtn && partyInput) {
+        calcBtn.addEventListener('click', () => {
+            fetchEstimate(partyInput.value || 2);
+        });
+        fetchEstimate(partyInput.value || 2);
+    }
+});
+</script>
+{% endblock %}
+
